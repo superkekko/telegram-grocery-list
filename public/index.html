@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inventario casa</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #ffffff; --ink: #1f2420; --muted: #6b726c; --line: #e4e2da;
+    --accent: #2f7d4f; --accent-soft: #e3f1e8; --danger: #c0392b;
+    --need: #c0392b; --low: #c9831a; --unc: #6a6fb0; --ok: #2f7d4f; --medio: #7d9a2b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151816; --card: #1e221f; --ink: #e8ebe6; --muted: #9aa39b; --line: #2d332e;
+      --accent: #5fbf84; --accent-soft: #24342a; --danger: #ef7a6c;
+      --need: #ef7a6c; --low: #e8a94a; --unc: #9a9fe0; --ok: #5fbf84; --medio: #b4cf5c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px 16px 56px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  h1 { font-size: 1.3rem; margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .ghost { font-size: .8rem; border: 1px solid var(--line); background: transparent; border-radius: 8px; padding: 5px 10px; color: var(--muted); }
+  .ghost:hover { color: var(--accent); border-color: var(--accent); }
+
+  .add { display: flex; gap: 8px; margin-bottom: 14px; }
+  .add input { flex: 1; min-width: 0; font: inherit; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
+  .add input:focus, .rename:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .add button { flex: none; width: 48px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-size: 1.6rem; line-height: 1; }
+  @media (prefers-color-scheme: dark) { .add button { color: #10170f; } }
+
+  .tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+  @media (min-width: 560px) { .tabs { grid-template-columns: repeat(4, 1fr); } }
+  .tab { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: .88rem; }
+  .tab[aria-selected="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .badge { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: var(--line); color: var(--ink); font-size: .75rem; font-weight: 600; text-align: center; }
+
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px; }
+  .hint { color: var(--muted); font-size: .82rem; margin: 10px 0 4px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name acts" "lvl lvl"; align-items: center; gap: 4px 8px; padding: 10px 0 12px; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .name { grid-area: name; min-width: 0; overflow-wrap: anywhere; }
+  .meta { display: block; color: var(--muted); font-size: .75rem; }
+  .group { display: block; padding: 12px 0 2px; border-top: 0; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+
+  .acts { grid-area: acts; display: flex; }
+  .icon { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--muted); }
+  .icon:hover { border-color: var(--accent); color: var(--accent); }
+  .icon.danger:hover { color: var(--danger); border-color: var(--danger); }
+  .icon svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .rename { grid-area: name; width: 100%; font: inherit; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 8px; background: var(--card); color: var(--ink); }
+
+  /* livello: quattro scelte, la corrente e' evidenziata (colore + testo + bordo, mai solo il colore) */
+  .lvl { grid-area: lvl; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+  .seg { min-height: 38px; padding: 0 2px; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--muted); font-size: .8rem; }
+  .seg[data-level="esaurito"] { --c: var(--need); }
+  .seg[data-level="basso"] { --c: var(--low); }
+  .seg[data-level="medio"] { --c: var(--medio); }
+  .seg[data-level="alto"] { --c: var(--ok); }
+  .seg:hover { border-color: var(--c); }
+  .seg[aria-pressed="true"] { border: 2px solid var(--c); background: var(--accent-soft); background: color-mix(in srgb, var(--c) 18%, var(--card)); color: var(--ink); font-weight: 600; }
+  .empty { color: var(--muted); padding: 18px 0; text-align: center; font-size: .92rem; }
+
+  details { margin-top: 14px; color: var(--muted); font-size: .88rem; }
+  summary { cursor: pointer; padding: 6px 0; }
+  details li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; }
+
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: .88rem; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .toast.show { opacity: 1; }
+  @media (max-width: 380px) { .tab { font-size: .8rem; gap: 5px; padding: 6px 5px; } .badge { min-width: 20px; padding: 1px 5px; } .seg { font-size: .74rem; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Inventario casa</h1>
+    <button class="ghost" id="undo" title="Annulla l'ultima registrazione fatta dal bot o dalla dashboard">Annulla ultima</button>
+  </header>
+
+  <form class="add" id="addForm">
+    <input id="addText" autocomplete="off" maxlength="800" enterkeyhint="done">
+    <button type="submit" aria-label="Aggiungi">+</button>
+  </form>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="panel" role="tabpanel" id="panel"></div>
+
+  <details id="mealsBox" hidden>
+    <summary>Ultimi pasti</summary>
+    <ul id="meals"></ul>
+  </details>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+
+const LEVELS = [['esaurito', 'Esaurito'], ['basso', 'Basso'], ['medio', 'Medio'], ['alto', 'Alto']];
+const TABS = [
+  { key: 'need', label: 'Da comprare', color: 'var(--need)', hint: 'Esauriti: da mettere nella lista della spesa.', empty: 'Niente da comprare.', add: 'segno come esauriti' },
+  { key: 'low', label: 'In esaurimento', color: 'var(--low)', hint: 'Bassi: i prossimi da comprare.', empty: 'Nulla sta per finire.', add: 'segno come bassi' },
+  { key: 'unc', label: 'Da ricontrollare', color: 'var(--unc)', hint: 'Non so ancora se ci sono o quanto durano: indica il livello per confermarli.', empty: 'Tutto sotto controllo.', add: 'segno da ricontrollare' },
+  { key: 'ok', label: 'In casa', color: 'var(--ok)', hint: 'Livello alto o medio.', empty: 'Ancora vuoto: manda uno scontrino al bot o aggiungi qualcosa qui sopra.', add: 'segno come presenti (alto, oppure il livello scritto: «latte basso»)' },
+];
+
+let data = null;
+let active = 'need';
+try { const saved = localStorage.getItem('tab'); if (TABS.some((t) => t.key === saved)) active = saved; } catch (e) {}
+let editingId = null;
+let busy = false;
+
+// --- rete -------------------------------------------------------------------
+// Login automatico: Telegram firma i dati dell'utente (initData), il server li verifica.
+async function api(url, opts = {}) {
+  const res = await fetch(url, { ...opts, headers: { 'content-type': 'application/json', ...(opts.headers || {}), Authorization: 'tma ' + (tg ? tg.initData : '') } });
+  if (res.status === 401 || res.status === 403) {
+    const msg = res.status === 403 ? 'Utente non autorizzato.' : 'Apri la dashboard dal bot Telegram (pulsante in basso o /dashboard).';
+    document.querySelector('main').innerHTML = `<p class="empty" style="padding:40px 0">${msg}</p>`;
+    throw new Error(msg);
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(body.error || 'Errore ' + res.status), { code: body.code });
+  return body;
+}
+
+let toastTimer;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+async function run(fn) {
+  if (busy) return;
+  busy = true;
+  try { await fn(); await load(); }
+  catch (e) { toast(e.message); await load().catch(() => {}); }
+  finally { busy = false; }
+}
+
+// --- dati -------------------------------------------------------------------
+const items = (key) => (data ? data[key === 'unc' ? 'uncertain' : key] : []);
+const find = (id) => [...items('need'), ...items('low'), ...items('unc'), ...items('ok')].find((x) => x.id === id);
+
+async function load() {
+  data = await api('/api/summary');
+  render();
+}
+
+// --- render -----------------------------------------------------------------
+function render() {
+  $('tabs').innerHTML = TABS.map((t) => `
+    <button class="tab" role="tab" data-tab="${t.key}" aria-selected="${t.key === active}">
+      <span class="dot" style="background:${t.color}"></span>${t.label}<span class="badge">${items(t.key).length}</span>
+    </button>`).join('');
+
+  const tab = TABS.find((t) => t.key === active);
+  $('addText').placeholder = `Aggiungi a «${tab.label}»`;
+  $('addText').title = `Scrivi uno o più prodotti separati da virgola, ad esempio: latte, pasta basso. Li ${tab.add}.`;
+  $('addForm').querySelector('button').title = `Aggiungi (${tab.add})`;
+
+  let list = items(active).slice();
+  if (active === 'low') list.sort((a, b) => a.days_left - b.days_left || a.name.localeCompare(b.name, 'it'));
+  else if (active === 'ok') list.sort((a, b) => a.category.localeCompare(b.category, 'it') || a.name.localeCompare(b.name, 'it'));
+  else list.sort((a, b) => a.name.localeCompare(b.name, 'it'));
+
+  let html = tab.hint ? `<p class="hint">${tab.hint}</p>` : '';
+  if (!list.length) html += `<p class="empty">${tab.empty}</p>`;
+  else {
+    html += '<ul>';
+    let group = null;
+    for (const i of list) {
+      if (active === 'ok' && i.category !== group) { group = i.category; html += `<li class="group">${esc(group)}</li>`; }
+      html += rowHtml(i);
+    }
+    html += '</ul>';
+  }
+  $('panel').innerHTML = html;
+  const edit = $('panel').querySelector('.rename');
+  if (edit) { edit.focus(); edit.select(); }
+
+  const meals = data.meals || [];
+  $('mealsBox').hidden = !meals.length;
+  $('meals').innerHTML = meals.map((m) => `<li><span>${esc(m.note)}</span><span>${new Date(m.ts).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}</span></li>`).join('');
+}
+
+const ICON_EDIT = '<svg viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/></svg>';
+const ICON_TRASH = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+
+function metaText(i) {
+  const parts = [];
+  if (i.status === 'incerto') parts.push(i.cycle_n === 0 ? 'non so ancora quanto dura' : 'da verificare');
+  else {
+    if (i.estimated) parts.push('stimato');
+    if (i.status === 'basso' && i.days_left > 0) { const d = Math.max(1, Math.round(i.days_left)); parts.push(`~${d} ${d === 1 ? 'giorno' : 'giorni'}`); }
+  }
+  return parts.join(' · ');
+}
+
+function rowHtml(i) {
+  const meta = metaText(i);
+  const name = editingId === i.id
+    ? `<input class="rename" data-id="${i.id}" value="${esc(i.name)}" maxlength="80" aria-label="Nuovo nome">`
+    : `<span class="name">${esc(i.name)}${meta ? `<span class="meta">${meta}</span>` : ''}</span>`;
+  // per i prodotti "da ricontrollare" il livello stimato non e' affidabile: nessuna scelta evidenziata
+  const shown = i.status === 'incerto' ? null : i.level;
+  return `<li class="row" data-id="${i.id}">
+    ${name}
+    <span class="acts">
+      <button class="icon" data-act="edit" aria-label="Rinomina ${esc(i.name)}">${ICON_EDIT}</button>
+      <button class="icon danger" data-act="del" aria-label="Elimina ${esc(i.name)}">${ICON_TRASH}</button>
+    </span>
+    <span class="lvl" role="group" aria-label="Livello di ${esc(i.name)}">
+      ${LEVELS.map(([k, label]) => `<button class="seg" data-level="${k}" aria-pressed="${k === shown}">${label}</button>`).join('')}
+    </span>
+  </li>`;
+}
+
+// --- azioni -----------------------------------------------------------------
+const setLevel = (id, level) => run(async () => { await api(`/api/items/${id}`, { method: 'PATCH', body: JSON.stringify({ level }) }); });
+
+function ask(msg) {
+  return new Promise((resolve) => {
+    try { if (tg && tg.showConfirm && tg.isVersionAtLeast && tg.isVersionAtLeast('6.2')) return tg.showConfirm(msg, resolve); } catch (e) {}
+    resolve(window.confirm(msg));
+  });
+}
+
+async function saveRename(input) {
+  const id = Number(input.dataset.id);
+  const name = input.value.trim();
+  editingId = null;
+  const cur = find(id);
+  if (!name || (cur && name.toLowerCase() === cur.name)) return render();
+  await run(async () => {
+    try {
+      await api(`/api/items/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) });
+    } catch (e) {
+      // il nome esiste gia': si puo' unire i due prodotti (utile per riunire "pasta penne" e "pasta fusilli" in "pasta")
+      if (e.code !== 'exists') throw e;
+      if (!(await ask(`«${name}» esiste già. Unire i due prodotti? Lo storico viene riunito.`))) return;
+      await api(`/api/items/${id}`, { method: 'PATCH', body: JSON.stringify({ name, merge: true }) });
+      toast('Prodotti uniti');
+    }
+  });
+}
+
+$('tabs').addEventListener('click', (ev) => {
+  const b = ev.target.closest('.tab');
+  if (!b) return;
+  active = b.dataset.tab;
+  editingId = null;
+  try { localStorage.setItem('tab', active); } catch (e) {}
+  render();
+});
+
+$('panel').addEventListener('click', async (ev) => {
+  const seg = ev.target.closest('.seg');
+  if (seg) {
+    const id = Number(seg.closest('.row').dataset.id);
+    if (seg.getAttribute('aria-pressed') === 'true') return;
+    return setLevel(id, seg.dataset.level);
+  }
+  const btn = ev.target.closest('button[data-act]');
+  if (!btn) return;
+  const id = Number(btn.closest('.row').dataset.id);
+  const item = find(id);
+  if (!item) return;
+  if (btn.dataset.act === 'edit') { editingId = id; return render(); }
+  if (btn.dataset.act === 'del') {
+    if (await ask(`Eliminare «${item.name}»? Si perde anche il suo storico.`)) {
+      run(async () => { await api(`/api/items/${id}`, { method: 'DELETE' }); toast('Eliminato'); });
+    }
+  }
+});
+
+$('panel').addEventListener('keydown', (ev) => {
+  if (!ev.target.classList.contains('rename')) return;
+  if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); }
+  if (ev.key === 'Escape') { editingId = null; render(); }
+});
+$('panel').addEventListener('focusout', (ev) => {
+  if (ev.target.classList.contains('rename') && editingId !== null) saveRename(ev.target);
+});
+
+$('addForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const text = $('addText').value.trim();
+  if (!text) return;
+  const tab = TABS.find((t) => t.key === active);
+  run(async () => {
+    const r = await api('/api/items', { method: 'POST', body: JSON.stringify({ text, target: active }) });
+    $('addText').value = '';
+    toast(`Aggiunti a «${tab.label}»: ${r.added.length}`);
+  });
+});
+
+$('undo').addEventListener('click', () => run(async () => {
+  const r = await api('/api/undo', { method: 'POST' });
+  toast(r.ok ? 'Annullato: ' + (r.summary || 'ultima registrazione') : 'Niente da annullare');
+}));
+
+load();
+setInterval(() => { if (editingId === null && !busy) load().catch(() => {}); }, 60000);
+</script>
+</body>
+</html>
