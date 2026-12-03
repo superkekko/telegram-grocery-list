@@ -53,6 +53,7 @@ export function openDb(file) {
   if (!cols.includes('cycle')) db.exec('ALTER TABLE items ADD COLUMN cycle REAL');
   if (!cols.includes('cycle_n')) db.exec('ALTER TABLE items ADD COLUMN cycle_n INTEGER NOT NULL DEFAULT 0');
   if (!cols.includes('basis')) db.exec('ALTER TABLE items ADD COLUMN basis TEXT');
+  if (!cols.includes('cycle_manual')) db.exec('ALTER TABLE items ADD COLUMN cycle_manual REAL'); // durata impostata a mano (giorni), NULL = appresa
   return db;
 }
 

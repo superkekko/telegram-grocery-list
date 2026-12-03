@@ -113,3 +113,18 @@ test('cancellazione', async () => {
 test('il registro movimenti non e piu esposto', async () => {
   assert.notEqual((await call('GET', '/api/history')).status, 200);
 });
+
+test('durata a mano via API: imposta, ripristina, valida', async () => {
+  await call('POST', '/api/items', { text: 'caffe', target: 'ok' });
+  const get = async () => (await summary()).ok.find((i) => i.name === 'caffe');
+  const id = (await get()).id;
+  assert.equal((await call('PATCH', `/api/items/${id}`, { cycle_days: 9 })).status, 200);
+  assert.equal((await get()).cycle_days, 9);
+  assert.equal((await get()).cycle_manual, true);
+  assert.equal((await call('PATCH', `/api/items/${id}`, { cycle_days: null })).status, 200);
+  assert.equal((await get()).cycle_manual, false);
+  for (const cycle_days of [0, 1000, 'abc']) {
+    assert.equal((await call('PATCH', `/api/items/${id}`, { cycle_days })).status, 400, String(cycle_days));
+  }
+  assert.equal((await call('PATCH', '/api/items/99999', { cycle_days: 5 })).status, 404);
+});

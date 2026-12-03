@@ -65,6 +65,17 @@
   .seg[aria-pressed="true"] { border: 2px solid var(--c); background: var(--accent-soft); background: color-mix(in srgb, var(--c) 18%, var(--card)); color: var(--ink); font-weight: 600; }
   .empty { color: var(--muted); padding: 18px 0; text-align: center; font-size: .92rem; }
 
+  /* tempo di utilizzo: chip toccabile, oppure piccolo editor in linea */
+  .cyc { display: inline-block; margin-top: 3px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: .75rem; }
+  .cyc:hover { color: var(--accent); border-color: var(--accent); }
+  .cyc[data-manual="true"] { border-color: var(--accent); color: var(--accent); }
+  .cyc-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; font-size: .8rem; color: var(--muted); }
+  .cyc-edit input { width: 5.5em; font: inherit; padding: 5px 8px; border: 1px solid var(--accent); border-radius: 8px; background: var(--card); color: var(--ink); }
+  .cyc-edit input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .cyc-edit button { min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; font-size: .8rem; color: var(--ink); }
+  .cyc-edit button[data-act="cycle-save"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { .cyc-edit button[data-act="cycle-save"] { color: #10170f; } }
+
   details { margin-top: 14px; color: var(--muted); font-size: .88rem; }
   summary { cursor: pointer; padding: 6px 0; }
   details li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; }
@@ -114,6 +125,7 @@ let data = null;
 let active = 'need';
 try { const saved = localStorage.getItem('tab'); if (TABS.some((t) => t.key === saved)) active = saved; } catch (e) {}
 let editingId = null;
+let editingCycleId = null;
 let busy = false;
 
 // --- rete -------------------------------------------------------------------
@@ -185,7 +197,7 @@ function render() {
     html += '</ul>';
   }
   $('panel').innerHTML = html;
-  const edit = $('panel').querySelector('.rename');
+  const edit = $('panel').querySelector('.rename') || $('panel').querySelector('.cyc-edit input');
   if (edit) { edit.focus(); edit.select(); }
 
   const meals = data.meals || [];
@@ -206,11 +218,28 @@ function metaText(i) {
   return parts.join(' · ');
 }
 
+// durata in giorni, senza zeri inutili: 14 -> "14", 3.5 -> "3,5"
+const fmtDays = (d) => String(Math.round(d * 10) / 10).replace('.', ',');
+
+function cycleHtml(i) {
+  if (editingCycleId === i.id) {
+    return `<span class="cyc-edit">Dura
+      <input type="number" class="cycle-input" inputmode="decimal" min="0.5" max="365" step="0.5" value="${esc(i.cycle_days)}" aria-label="Durata in giorni di ${esc(i.name)}">
+      giorni
+      <button data-act="cycle-save">Salva</button>
+      ${i.cycle_manual ? '<button data-act="cycle-auto" title="Torna alla durata calcolata dagli acquisti">Auto</button>' : ''}
+      <button data-act="cycle-cancel">Annulla</button>
+    </span>`;
+  }
+  const label = i.cycle_manual ? 'manuale' : i.cycle_n > 0 ? 'calcolata' : 'standard';
+  return `<button class="cyc" data-act="cycle" data-manual="${i.cycle_manual}" title="Tocca per modificare quanto dura (${label})" aria-label="Durata di ${esc(i.name)}: circa ${fmtDays(i.cycle_days)} giorni (${label}). Tocca per modificarla">⏱ ~${fmtDays(i.cycle_days)} giorni${i.cycle_manual ? ' ✎' : ''}</button>`;
+}
+
 function rowHtml(i) {
   const meta = metaText(i);
   const name = editingId === i.id
     ? `<input class="rename" data-id="${i.id}" value="${esc(i.name)}" maxlength="80" aria-label="Nuovo nome">`
-    : `<span class="name">${esc(i.name)}${meta ? `<span class="meta">${meta}</span>` : ''}</span>`;
+    : `<span class="name">${esc(i.name)}${meta ? `<span class="meta">${meta}</span>` : ''}${cycleHtml(i)}</span>`;
   // per i prodotti "da ricontrollare" il livello stimato non e' affidabile: nessuna scelta evidenziata
   const shown = i.status === 'incerto' ? null : i.level;
   return `<li class="row" data-id="${i.id}">
@@ -254,11 +283,26 @@ async function saveRename(input) {
   });
 }
 
+// days = null: torna alla durata calcolata dagli acquisti
+async function saveCycle(id, days) {
+  let value = null;
+  if (days !== null) {
+    value = Number(String(days).replace(',', '.'));
+    if (!Number.isFinite(value) || value < 0.5 || value > 365) return toast('Inserisci una durata tra 0,5 e 365 giorni');
+  }
+  editingCycleId = null;
+  await run(async () => {
+    await api(`/api/items/${id}`, { method: 'PATCH', body: JSON.stringify({ cycle_days: value }) });
+    toast(value === null ? 'Durata ripristinata (calcolata)' : `Durata impostata: ${fmtDays(value)} giorni`);
+  });
+}
+
 $('tabs').addEventListener('click', (ev) => {
   const b = ev.target.closest('.tab');
   if (!b) return;
   active = b.dataset.tab;
   editingId = null;
+  editingCycleId = null;
   try { localStorage.setItem('tab', active); } catch (e) {}
   render();
 });
@@ -275,7 +319,11 @@ $('panel').addEventListener('click', async (ev) => {
   const id = Number(btn.closest('.row').dataset.id);
   const item = find(id);
   if (!item) return;
-  if (btn.dataset.act === 'edit') { editingId = id; return render(); }
+  if (btn.dataset.act === 'edit') { editingId = id; editingCycleId = null; return render(); }
+  if (btn.dataset.act === 'cycle') { editingCycleId = id; editingId = null; return render(); }
+  if (btn.dataset.act === 'cycle-cancel') { editingCycleId = null; return render(); }
+  if (btn.dataset.act === 'cycle-save') return saveCycle(id, btn.closest('.cyc-edit').querySelector('input').value);
+  if (btn.dataset.act === 'cycle-auto') return saveCycle(id, null);
   if (btn.dataset.act === 'del') {
     if (await ask(`Eliminare «${item.name}»? Si perde anche il suo storico.`)) {
       run(async () => { await api(`/api/items/${id}`, { method: 'DELETE' }); toast('Eliminato'); });
@@ -284,6 +332,11 @@ $('panel').addEventListener('click', async (ev) => {
 });
 
 $('panel').addEventListener('keydown', (ev) => {
+  if (ev.target.classList.contains('cycle-input')) {
+    if (ev.key === 'Enter') { ev.preventDefault(); saveCycle(editingCycleId, ev.target.value); }
+    if (ev.key === 'Escape') { editingCycleId = null; render(); }
+    return;
+  }
   if (!ev.target.classList.contains('rename')) return;
   if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); }
   if (ev.key === 'Escape') { editingId = null; render(); }
@@ -310,7 +363,7 @@ $('undo').addEventListener('click', () => run(async () => {
 }));
 
 load();
-setInterval(() => { if (editingId === null && !busy) load().catch(() => {}); }, 60000);
+setInterval(() => { if (editingId === null && editingCycleId === null && !busy) load().catch(() => {}); }, 60000);
 </script>
 </body>
 </html>

@@ -79,9 +79,13 @@ export function createServer(inv) {
     const id = Number(req.params.id);
     const item = inv.getItem(id);
     if (!item) return res.status(404).json({ error: 'Prodotto non trovato' });
-    const { name, level, merge } = req.body || {};
-    if (name === undefined && level === undefined) return res.status(400).json({ error: 'Niente da modificare' });
+    const { name, level, merge, cycle_days: cycleDays } = req.body || {};
+    if (name === undefined && level === undefined && cycleDays === undefined) {
+      return res.status(400).json({ error: 'Niente da modificare' });
+    }
     if (level !== undefined && !LEVEL_NAMES.includes(level)) return res.status(400).json({ error: 'Livello non valido' });
+    // cycle_days: numero di giorni, oppure null per tornare alla durata appresa
+    if (cycleDays !== undefined) inv.setCycle(id, cycleDays);
     if (name !== undefined) inv.renameItem(id, name, { merge: merge === true }); // 400/409, oppure unisce i due prodotti
     if (level !== undefined) {
       const target = inv.getItem(id) ?? inv.findByName(name); // dopo un'unione l'id originale non esiste piu'

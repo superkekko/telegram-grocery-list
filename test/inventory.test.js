@@ -186,3 +186,37 @@ test('un database con il vecchio modello viene ricalcolato all\'avvio senza perd
   assert.equal(find(b, 'latte', T0).level, 'alto');
   assert.ok(find(b, 'latte', T0).fill <= 1);
 });
+
+test('durata impostata a mano: vince su quella appresa, "auto" la ripristina', () => {
+  const inv = fresh();
+  buy(inv, 'latte', T0);
+  buy(inv, 'latte', T0 + 6 * DAY);
+  const id = inv.findByName('latte').id;
+  const at = (d) => find(inv, 'latte', T0 + 6 * DAY + d * DAY);
+  assert.equal(at(0).cycle_manual, false);
+
+  assert.equal(inv.setCycle(id, 20), 20);
+  assert.equal(at(0).cycle_days, 20);
+  assert.equal(at(0).cycle_manual, true);
+  assert.equal(at(10).level, 'medio'); // con 20 giorni, dopo 10 siamo a meta'
+
+  // un nuovo acquisto non sovrascrive il valore manuale
+  buy(inv, 'latte', T0 + 12 * DAY);
+  assert.equal(find(inv, 'latte', T0 + 12 * DAY).cycle_days, 20);
+
+  // ripristino: torna la durata appresa dagli acquisti (~6 giorni)
+  assert.equal(inv.setCycle(id, null), null);
+  const back = find(inv, 'latte', T0 + 12 * DAY);
+  assert.equal(back.cycle_manual, false);
+  assert.ok(Math.abs(back.cycle_days - 6) < 0.5);
+});
+
+test('durata a mano: un prodotto mai osservato diventa affidabile, valori non validi rifiutati', () => {
+  const inv = fresh();
+  buy(inv, 'pasta', T0, 'dispensa');
+  const id = inv.findByName('pasta').id;
+  inv.setCycle(id, 10);
+  assert.equal(find(inv, 'pasta', T0 + 40 * DAY).status, 'esaurito'); // non piu' "incerto"
+  for (const bad of [0, 0.1, 400, -3, 'abc', NaN]) assert.throws(() => inv.setCycle(id, bad), { status: 400 }, String(bad));
+  assert.throws(() => inv.setCycle(99999, 5), { status: 404 });
+});

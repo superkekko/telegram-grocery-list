@@ -76,16 +76,19 @@ export function decay(state, ts) {
 const clamp01 = (n) => Math.min(1, Math.max(0, Number(n) || 0));
 
 // Rigioca gli eventi non annullati di un articolo e restituisce lo stato.
-export function replay(events, category = 'altro') {
+// `manual`: durata in giorni impostata a mano dall'utente; se presente vince sulla durata appresa
+// (le osservazioni vengono comunque raccolte, cosi' ripristinando l'automatico si ritrova il valore appreso).
+export function replay(events, category = 'altro', manual = null) {
   const prior = priorDays(category);
-  const st = { qty: 0, qty_ts: null, cycle: prior, cycle_n: 0, last_purchase_ts: null, doubt: 0, basis: null };
+  const fixed = manual != null && manual > 0 ? manual : null;
+  const st = { qty: 0, qty_ts: null, cycle: fixed ?? prior, cycle_n: 0, last_purchase_ts: null, doubt: 0, basis: null };
   const obs = [];
   let cur = null; // acquisto in corso: { ts, direct } (direct = gia' c'e' una misura diretta della sua durata)
 
   const addObs = (days, w) => {
     if (!(days >= 0.5)) return false;
     obs.push({ days: Math.min(days, 365), w });
-    st.cycle = cycleFrom(obs, prior);
+    st.cycle = fixed ?? cycleFrom(obs, prior);
     st.cycle_n = obs.length;
     return true;
   };
@@ -141,7 +144,8 @@ export function estimate(item, now = Date.now()) {
   const eff = decay(item, now);
   const level = levelOf(eff);
   // una stima "basso/esaurito" e' affidabile se c'e' almeno una durata osservata o se l'ultimo dato e' un livello detto a mano
-  const trusted = item.cycle_n > 0 || item.basis === 'level';
+  const manual = item.cycle_manual != null;
+  const trusted = item.cycle_n > 0 || item.basis === 'level' || manual;
 
   let status = 'ok';
   if (item.doubt) status = 'incerto';
@@ -159,6 +163,7 @@ export function estimate(item, now = Date.now()) {
     days_left: Math.round(eff * cycle * 10) / 10, // giorni stimati alla fine
     cycle_days: Math.round(cycle * 10) / 10,
     cycle_n: item.cycle_n || 0,
+    cycle_manual: manual, // true = durata impostata a mano
     last_purchase_ts: item.last_purchase_ts,
     updated_ts: item.qty_ts,
   };
@@ -199,12 +204,12 @@ export class Inventory {
   }
 
   recompute(itemId) {
-    const item = this.db.prepare('SELECT category FROM items WHERE id = ?').get(itemId);
+    const item = this.db.prepare('SELECT category, cycle_manual FROM items WHERE id = ?').get(itemId);
     if (!item) return;
     const events = this.db
       .prepare('SELECT * FROM events WHERE item_id = ? AND reverted = 0 ORDER BY ts, id')
       .all(itemId);
-    const s = replay(events, item.category);
+    const s = replay(events, item.category, item.cycle_manual);
     this.db
       .prepare(
         'UPDATE items SET qty = ?, qty_ts = ?, rate = ?, cycle = ?, cycle_n = ?, basis = ?, last_purchase_ts = ?, doubt = ? WHERE id = ?',
@@ -300,6 +305,24 @@ export class Inventory {
     }
     this.db.prepare('UPDATE items SET name = ? WHERE id = ?').run(name, id);
     return name;
+  }
+
+  // Imposta a mano la durata (in giorni) di un prodotto; days = null ripristina la durata appresa.
+  setCycle(id, days) {
+    if (!this.db.prepare('SELECT id FROM items WHERE id = ?').get(id)) throw httpError(404, 'Prodotto non trovato');
+    let value = null;
+    if (days !== null) {
+      value = Number(days);
+      if (!Number.isFinite(value) || value < 0.5 || value > 365) {
+        throw httpError(400, 'La durata deve essere tra 0,5 e 365 giorni');
+      }
+      value = Math.round(value * 10) / 10;
+    }
+    transaction(this.db, () => {
+      this.db.prepare('UPDATE items SET cycle_manual = ? WHERE id = ?').run(value, id);
+      this.recompute(id);
+    });
+    return value;
   }
 
   // Unisce due prodotti: lo storico di `fromId` passa a `intoId` (la durata si riapprende sui dati uniti).
