@@ -1,5 +1,7 @@
 # Inventario casa
 
+🇬🇧 [English](README.md) · 🇮🇹 Italiano
+
 Bot Telegram che tiene un inventario **stimato** di casa senza che nessuno debba smarcare liste.
 Lo usate in due, con una dashboard che si apre dentro Telegram (Mini App) senza nessun login da digitare.
 
@@ -29,9 +31,17 @@ Il bot non chiede mai di fare un check: stima da solo.
 Le stime sono "abbastanza giuste", non esatte: l'errore si accumula su merende, frutta e cose prese dai bambini.
 Il messaggio serale serve a correggere la deriva.
 
+## Lingua
+
+Bot, dashboard e prompt dell'AI parlano la lingua scelta con `BOT_LANGUAGE` nel `.env`: `it` (default) oppure `en`.
+Cambia anche la lingua in cui l'AI scrive i nomi dei prodotti e le sue risposte. I nomi dei prodotti già salvati restano
+come sono (sono tuoi dati): se cambi lingua a installazione avviata, rinominali dalla dashboard.
+I comandi del bot funzionano in entrambe le lingue (`/aggiungi` e `/add`, `/manca` e `/missing`, ecc.).
+Per aggiungere una lingua vedi [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Comandi del bot
 
-`/aggiungi` · `/dashboard` · `/manca` · `/inventario` · `/pasti` · `/annulla` · `/id` · `/help`
+`/aggiungi` (`/add`) · `/dashboard` · `/manca` (`/missing`) · `/inventario` (`/inventory`) · `/pasti` (`/meals`) · `/annulla` (`/undo`) · `/id` · `/help`
 
 **Aggiunte a mano**: `/aggiungi latte, pasta basso, uova finite` segna i prodotti come presenti: senza livello
 vale *alto*, altrimenti scrivi `alto`, `medio`, `basso` (o `poco`), `finito`/`esaurito`. Eventuali numeri ("2 yogurt")
@@ -52,7 +62,7 @@ Se mandi una foto senza didascalia, il bot chiede se e' uno scontrino o frigo/di
 3. Configura:
    ```bash
    cp .env.example .env
-   # compila TELEGRAM_BOT_TOKEN, GEMINI_API_KEY e WEBAPP_URL
+   # compila TELEGRAM_BOT_TOKEN, GEMINI_API_KEY e WEBAPP_URL, e scegli BOT_LANGUAGE
    ```
 4. Avvia (la prima volta lascia `ALLOWED_USER_IDS` vuoto):
    ```bash
@@ -77,6 +87,9 @@ Esauriti e bassi sono sempre separati, anche nel messaggio di `/manca` e nel pro
 - **Matita** per rinominarlo (Invio per salvare, Esc per annullare). Se il nome esiste gia' chiede se unire i due
   prodotti: utile per riunire vecchi nomi specifici ("pasta penne", "pasta fusilli") in uno generico ("pasta").
 - **Cestino** per eliminarlo, con conferma. Si perde anche il suo storico e non si puo' annullare.
+- **Durata** (la pillola «⏱ ~6 giorni» sotto il nome): quanto dura il prodotto, stimata dagli acquisti. Toccandola puoi
+  scriverla a mano (da 0,5 a 365 giorni): il valore manuale vince su quello calcolato e gli acquisti non lo sovrascrivono.
+  Il pulsante **Auto** torna alla durata calcolata, che nel frattempo continua a essere appresa.
 
 Il campo in alto (**+**) aggiunge i prodotti nella scheda aperta: in *Da comprare* li segna esauriti, in *In esaurimento*
 bassi, in *Da ricontrollare* come da verificare, in *In casa* come presenti (alto, o il livello scritto: `latte basso`).
@@ -110,7 +123,7 @@ Sviluppo locale senza Docker (serve Node 22 o superiore): `npm install && node -
   (`GEMINI_TIMEOUT_SEC`) e gli errori temporanei di rete vengono riprovati fino a 3 volte, anche verso Telegram.
   Se il modello principale e' sovraccarico (errore 503) o non esiste, il bot passa da solo ai modelli di ripiego in
   `GEMINI_FALLBACK_MODELS` (vuoto di default; ad esempio `gemini-3.8-flash`) e nel log scrive quale ha usato e perche'.
-- **Errori di Gemini**: in chat arriva un messaggio in italiano che spiega cosa e' successo (quota esaurita, troppe
+- **Errori di Gemini**: in chat arriva un messaggio, nella lingua scelta, che spiega cosa e' successo (quota esaurita, troppe
   richieste al minuto, servizio sovraccarico, chiave o modello non validi) e che non e' stato registrato nulla. Il dettaglio
   tecnico resta nei log del container. Con "quota esaurita" (errore 429) il bot non perde tempo a riprovare sullo stesso
   modello, ma prova subito il ripiego se c'e'; con un limite al minuto aspetta il tempo indicato da Google e riprova.
@@ -118,5 +131,8 @@ Sviluppo locale senza Docker (serve Node 22 o superiore): `npm install && node -
 - **Cambiare modello**: imposta `GEMINI_MODEL` nel `.env`. Per passare a un altro provider (es. Claude) basta
   riscrivere `src/gemini.js` mantenendo le tre funzioni esportate: il resto non cambia.
 - Test della logica: `npm test`.
+- **Aggiornamento da versioni precedenti**: le categorie salvate con il nome italiano (`frigo`, `dispensa`...) passano
+  da sole alle chiavi interne inglesi al primo avvio; i prodotti e lo storico restano com'erano. Anche le API usano ora
+  i livelli `out/low/medium/high` al posto di `esaurito/basso/medio/alto`.
 - **Aggiornamento dal vecchio modello a quantita'**: al primo avvio il bot ricalcola tutti i prodotti dagli eventi gia'
   registrati (non si perde nulla). I nomi specifici gia' presenti restano: uniscili rinominandoli dalla dashboard.

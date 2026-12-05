@@ -1,7 +1,7 @@
 {
   "name": "inventario-casa",
   "version": "0.1.0",
-  "description": "Bot Telegram che tiene l'inventario di casa da scontrini, foto e messaggi, con dashboard web",
+  "description": "Telegram bot that keeps your home inventory from receipts, photos and messages, with a web dashboard (English and Italian)",
   "type": "module",
   "main": "src/index.js",
   "scripts": {

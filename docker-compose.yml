@@ -1,6 +1,6 @@
-# Nessuna build: il container parte da un'immagine Node standard, monta la cartella del progetto
-# e al primo avvio installa i pacchetti npm (restano in ./node_modules per i riavvii successivi).
-# Rete "host": il container usa direttamente la rete (e il DNS) del NAS, quindi la porta e' quella di PORT.
+# No build: the container starts from a standard Node image, mounts the project folder
+# and installs the npm packages on first start (they stay in ./node_modules for later restarts).
+# "host" network: the container uses the host's network (and DNS) directly, so the port is the one in PORT.
 services:
   inventario:
     image: node:22-slim
@@ -11,10 +11,10 @@ services:
     working_dir: /app
     env_file: .env
     environment:
-      TZ: Europe/Rome
+      TZ: ${TZ:-Europe/Rome}
       PORT: "3010"
       DB_PATH: /app/data/inventario.db
-      # Se la rete ha problemi con IPv6, Node prova prima gli indirizzi IPv4
+      # If the network has IPv6 problems, Node tries IPv4 addresses first
       NODE_OPTIONS: --dns-result-order=ipv4first
     volumes:
       - ./:/app
