@@ -1,0 +1,236 @@
+{
+  "meta": { "name": "English", "dateLocale": "en-GB", "htmlLang": "en" },
+
+  "levels": { "out": "Out", "low": "Low", "medium": "Medium", "high": "High" },
+  "levelWords": {
+    "high": ["high", "full"],
+    "medium": ["medium", "half"],
+    "low": ["low", "little"],
+    "out": ["out", "empty", "finished", "gone"]
+  },
+  "categories": {
+    "fridge": "fridge",
+    "pantry": "pantry",
+    "freezer": "freezer",
+    "produce": "fruit and vegetables",
+    "bread": "bread",
+    "household": "household and hygiene",
+    "other": "other"
+  },
+
+  "errors": {
+    "unauthorized": "User not authorized",
+    "openFromBot": "Open the dashboard from the Telegram bot",
+    "invalidTab": "Invalid tab",
+    "noProducts": "Write at least one product",
+    "itemNotFound": "Product not found",
+    "nothingToChange": "Nothing to change",
+    "invalidLevel": "Invalid level",
+    "internal": "Internal error",
+    "nameEmpty": "The name can't be empty",
+    "nameExists": "A product with this name already exists",
+    "cycleRange": "The duration must be between 0.5 and 365 days"
+  },
+
+  "history": {
+    "manualAdd": "added by hand ({target}): {names}",
+    "levelSet": "{name}: {level}"
+  },
+
+  "ui": {
+    "title": "Home inventory",
+    "undo": "Undo last",
+    "undoTitle": "Undo the last entry made by the bot or the dashboard",
+    "addLabel": "Add",
+    "mealsTitle": "Latest meals",
+    "addPlaceholder": "Add to “{tab}”",
+    "addHelp": "Write one or more products separated by commas, for example: milk, pasta low. I {action}.",
+    "addButtonTitle": "Add ({action})",
+    "added": "Added to “{tab}”: {count}",
+    "forbidden": "User not authorized.",
+    "loginRequired": "Open the dashboard from the Telegram bot (button at the bottom or /dashboard).",
+    "genericError": "Error {status}",
+    "loadFailed": "Could not load the dashboard.",
+    "unknownCycle": "don't know how long it lasts yet",
+    "toVerify": "to verify",
+    "estimated": "estimated",
+    "daysLeft": { "one": "~{count} day", "other": "~{count} days" },
+    "rename": "Rename {name}",
+    "delete": "Delete {name}",
+    "renameInput": "New name",
+    "levelGroup": "Level of {name}",
+    "mergePrompt": "“{name}” already exists. Merge the two products? Their history will be combined.",
+    "merged": "Products merged",
+    "deletePrompt": "Delete “{name}”? Its history is lost too.",
+    "deleted": "Deleted",
+    "undone": "Undone: {what}",
+    "undoneFallback": "last entry",
+    "nothingToUndo": "Nothing to undo",
+    "cycle": {
+      "label": "Lasts",
+      "unit": "days",
+      "save": "Save",
+      "auto": "Auto",
+      "autoTitle": "Go back to the duration calculated from purchases",
+      "cancel": "Cancel",
+      "inputAria": "Duration in days of {name}",
+      "chip": { "one": "⏱ ~{days} day", "other": "⏱ ~{days} days" },
+      "chipTitle": "Tap to change how long it lasts ({source})",
+      "chipAria": {
+        "one": "Duration of {name}: about {days} day ({source}). Tap to change it",
+        "other": "Duration of {name}: about {days} days ({source}). Tap to change it"
+      },
+      "sourceManual": "manual",
+      "sourceLearned": "calculated",
+      "sourceDefault": "default",
+      "rangeError": "Enter a duration between 0.5 and 365 days",
+      "resetToast": "Duration reset (calculated)",
+      "setToast": { "one": "Duration set: {days} day", "other": "Duration set: {days} days" }
+    },
+    "tabs": {
+      "need": {
+        "label": "To buy",
+        "hint": "Out of stock: to put on the shopping list.",
+        "empty": "Nothing to buy.",
+        "add": "mark them as out of stock"
+      },
+      "low": {
+        "label": "Running low",
+        "hint": "Low: the next ones to buy.",
+        "empty": "Nothing is about to run out.",
+        "add": "mark them as low"
+      },
+      "unc": {
+        "label": "To check",
+        "hint": "I don't know yet whether they're in stock or how long they last: set the level to confirm them.",
+        "empty": "Everything under control.",
+        "add": "mark them as to check"
+      },
+      "ok": {
+        "label": "In stock",
+        "hint": "High or medium level.",
+        "empty": "Still empty: send a receipt to the bot or add something above.",
+        "add": "mark them as in stock (high, or the level you write: “milk low”)"
+      }
+    }
+  },
+
+  "bot": {
+    "menuButton": "Dashboard",
+    "shopping": {
+      "out": "Out of stock",
+      "low": "Running low",
+      "uncertain": "Not sure (to check)",
+      "estimated": "estimated",
+      "empty": "Nothing is missing right now, according to my estimates."
+    },
+    "applied": {
+      "bought": "🛒 Bought: {names}",
+      "high": "🟢 High: {names}",
+      "medium": "🟡 Medium: {names}",
+      "low": "🟠 Low: {names}",
+      "out": "⛔ Out of stock: {names}",
+      "seen": "👁 Seen: {names}"
+    },
+    "receiptEmpty": "I couldn't read any products from this receipt. Try again with a sharper, straighter photo, or with the PDF.",
+    "receiptDone": "{applied}\n\n<i>Something wrong? /undo</i>",
+    "pantryEmpty": "I don't recognise any products in this photo.",
+    "pantryMissing": "❓ I thought we had these but I can't see them: {names}.\nIf they're finished, tell me.",
+    "correctFooter": "<i>/undo to correct</i>",
+    "textUnknown": "I didn't understand what changed. You can tell me what you ate, what ran out or what you bought.",
+    "yourId": "Your Telegram ID is <code>{id}</code>",
+    "help": [
+      "<b>Home inventory</b>",
+      "📸 Photo of a <b>receipt</b>: I add the purchases",
+      "📸 Photo of the <b>fridge/pantry</b>: I update what I see",
+      "✍️ Write to me in the evening: \"dinner zucchini risotto, we're out of cookies, the pasta is almost gone\"",
+      "",
+      "/add milk, pasta low - mark products as in stock (level: high, medium, low, out)",
+      "/dashboard - open the dashboard",
+      "/missing - what to buy",
+      "/inventory - everything I think we have",
+      "/meals - latest recorded meals",
+      "/undo - undo the last entry"
+    ],
+    "dashboardMissing": "Dashboard not configured: WEBAPP_URL is missing from the .env file.",
+    "dashboardOpen": "Open the dashboard:",
+    "dashboardButton": "📊 Dashboard",
+    "inventoryEmpty": "The inventory is still empty: send me a receipt.",
+    "mealsEmpty": "No meals recorded.",
+    "undone": "Undone: {what}",
+    "nothingToUndo": "There is nothing to undo.",
+    "addUsage": "Tell me what to add, for example:\n<code>/add milk, bread, pasta low</code>\nWithout a level I mark them as <b>high</b>. Levels: high, medium, low, out.",
+    "addSummary": "updated by hand: {list}",
+    "addDone": "➕ Updated: {list}\n\n<i>/undo to correct</i>",
+    "fileType": "I can only read photos, images and PDFs.",
+    "fileTooBig": "File too large (maximum 10 MB).",
+    "whatPhoto": "What is this photo?",
+    "buttonReceipt": "🧾 Receipt",
+    "buttonPantry": "🧊 Fridge/pantry",
+    "photoExpired": "Photo expired, send it again.",
+    "readingReceipt": "🧾 Reading the receipt...",
+    "readingPantry": "🧊 Looking at the photo...",
+    "errorAi": "⚠️ {message}\n\n<i>I haven't recorded anything: try again or resend the photo later.</i>",
+    "errorGeneric": "Something went wrong: {message}",
+    "reminder": "🛒 <b>Today's shopping list</b>\n\n{list}",
+    "captionReceipt": "receipt|groceries|shopping",
+    "captionPantry": "fridge|pantry|freezer|cupboard"
+  },
+
+  "gemini": {
+    "noKey": "The Gemini key is missing: set GEMINI_API_KEY in the .env file.",
+    "network": "I can't reach Gemini (timeout or network problem): try again shortly.",
+    "badReply": "Gemini gave a reply I can't read: try again.",
+    "rateLimited": "Too many requests to Gemini in a short time: try again in {wait}.",
+    "pacificNote": "The daily quota resets at midnight Pacific time.",
+    "dailyQuota": "You've used up the daily Gemini quota for the model {model}. {note} In the meantime you can use another model (GEMINI_MODEL) or enable billing in AI Studio.",
+    "quotaExhausted": "The Gemini quota for the model {model} is exhausted (free plan limit). Try again later, or change model (GEMINI_MODEL): each model's limits are shown in AI Studio.",
+    "overloaded": "Gemini is overloaded or unavailable right now: try again in a few minutes.",
+    "badKey": "The Gemini key is not valid or lacks permissions: check GEMINI_API_KEY in the .env file.",
+    "modelNotFound": "The model {model} is not available for your key: check GEMINI_MODEL in the .env file.",
+    "rejected": "Gemini rejected the request ({status}). Try again; if it keeps happening, the details are in the logs."
+  },
+
+  "units": {
+    "seconds": { "one": "{count} second", "other": "{count} seconds" }
+  },
+
+  "prompts": {
+    "householdDefault": "2 adults and 3 young children",
+    "base": [
+      "You are the home inventory assistant of a household ({household}).",
+      "Reply ONLY with JSON in the requested schema.",
+      "Write product names and the \"reply\" field in English.",
+      "ALWAYS use the GENERIC name of the product family, lowercase, without brands, sizes, varieties or quantities:",
+      "\"pasta\" (never penne, spaghetti, fusilli), \"rice\", \"milk\", \"cookies\", \"apples\" (never golden or gala), \"yogurt\",",
+      "\"tomato sauce\", \"cheese\" (for common cheeses), \"cold cuts\", \"toilet paper\", \"dish soap\".",
+      "Quantities and weights are not needed: do not report them.",
+      "If a similar name already exists in the list of known items, reuse EXACTLY that name."
+    ],
+    "known": "Known items: {names}.",
+    "receipt": [
+      "You are given the photo or PDF of a receipt or of an online grocery order confirmation. Extract ONLY food and household/hygiene products that end up in the pantry, fridge or",
+      "bathroom. Ignore bags, discounts, totals, change, loyalty points. For each line use type \"purchase\" (no quantity). Different lines of the same generic product (e.g. two kinds of pasta) must be merged into a single \"purchase\".",
+      "Ignore lines that were not delivered or not available (e.g. \"product unavailable\", \"removed\") and returns; for substituted products count the one that was delivered.",
+      "Set the category. In \"reply\" write a one-line summary."
+    ],
+    "receiptUser": "Extract the purchases from this receipt.",
+    "pantry": [
+      "You are given a photo of the contents of a fridge, freezer or pantry. List the products you recognise with type \"present\"",
+      "(no quantity). Do not invent products you can't see clearly. In \"reply\" say in one line",
+      "which area it looks like (fridge, pantry, freezer)."
+    ],
+    "pantryUser": "What do you see in this photo?",
+    "message": [
+      "You are given a free-form message in English written at the end of the day. Extract:",
+      "- \"meal\": what was cooked (note = short description, e.g. \"zucchini risotto\"). Do not add anything for the ingredients.",
+      "- \"finished\": products the user explicitly says are finished or out.",
+      "- \"low\": products that are almost finished, \"there's not much left\".",
+      "- \"medium\": products that are half full (\"we still have some\").",
+      "- \"high\": products the user says there is still plenty of, or a full stock.",
+      "- \"present\": products the user says they have at home without saying how much (e.g. \"there's flour in the pantry\").",
+      "- \"purchase\": ONLY if they say they bought or picked up something just now.",
+      "If the message is a question or contains no useful information, return empty actions and answer briefly in \"reply\"."
+    ]
+  }
+}

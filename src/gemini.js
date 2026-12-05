@@ -3,29 +3,30 @@
 import { config } from './config.js';
 import { CATEGORIES } from './inventory.js';
 import { withRetry } from './retry.js';
-import { describeGeminiError, NETWORK_USER_MESSAGE, BAD_REPLY_USER_MESSAGE } from './gemini-errors.js';
+import { describeGeminiError, networkUserMessage, badReplyUserMessage } from './gemini-errors.js';
+import { t } from './i18n.js';
 
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 const ACTION_SCHEMA = {
   type: 'OBJECT',
   properties: {
-    azioni: {
+    actions: {
       type: 'ARRAY',
       items: {
         type: 'OBJECT',
         properties: {
-          tipo: { type: 'STRING', enum: ['acquisto', 'finito', 'basso', 'medio', 'alto', 'presente', 'pasto'] },
-          nome: { type: 'STRING' },
-          categoria: { type: 'STRING', enum: CATEGORIES },
-          nota: { type: 'STRING' },
+          type: { type: 'STRING', enum: ['purchase', 'finished', 'low', 'medium', 'high', 'present', 'meal'] },
+          name: { type: 'STRING' },
+          category: { type: 'STRING', enum: CATEGORIES },
+          note: { type: 'STRING' },
         },
-        required: ['tipo'],
+        required: ['type'],
       },
     },
-    risposta: { type: 'STRING' },
+    reply: { type: 'STRING' },
   },
-  required: ['azioni'],
+  required: ['actions'],
 };
 
 function buildBody(model, { system, parts, schema }) {
@@ -57,8 +58,8 @@ function callModel(model, req) {
           signal: AbortSignal.timeout(config.geminiTimeoutSec * 1000),
         });
       } catch (e) {
-        const why = e.name === 'TimeoutError' ? `nessuna risposta in ${config.geminiTimeoutSec}s` : e.cause?.code || e.cause?.message || e.message;
-        throw Object.assign(new Error(`Gemini ${model}: ${why}`), { transient: true, userMessage: NETWORK_USER_MESSAGE });
+        const why = e.name === 'TimeoutError' ? `no response in ${config.geminiTimeoutSec}s` : e.cause?.code || e.cause?.message || e.message;
+        throw Object.assign(new Error(`Gemini ${model}: ${why}`), { transient: true, userMessage: networkUserMessage() });
       }
       if (!res.ok) {
         const info = describeGeminiError(res.status, await res.text().catch(() => ''), model);
@@ -75,7 +76,7 @@ function callModel(model, req) {
       try {
         return JSON.parse(text);
       } catch {
-        throw Object.assign(new Error(`Gemini ${model}: risposta non valida`), { transient: true, userMessage: BAD_REPLY_USER_MESSAGE });
+        throw Object.assign(new Error(`Gemini ${model}: invalid response`), { transient: true, userMessage: badReplyUserMessage() });
       }
     },
     { tries: 3, delayMs: config.retryDelayMs },
@@ -83,13 +84,13 @@ function callModel(model, req) {
 }
 
 async function callGemini(req) {
-  if (!config.geminiKey) throw Object.assign(new Error('GEMINI_API_KEY mancante'), { userMessage: 'Manca la chiave di Gemini: imposta GEMINI_API_KEY nel file .env.' });
+  if (!config.geminiKey) throw Object.assign(new Error('GEMINI_API_KEY is missing'), { userMessage: t('gemini.noKey') });
   const models = [config.geminiModel, ...config.geminiFallbackModels.filter((m) => m !== config.geminiModel)];
   const failures = [];
   for (const model of models) {
     try {
       const out = await callModel(model, req);
-      if (failures.length) console.warn(`Gemini: ho usato ${model} perche' ${failures[0].message}`);
+      if (failures.length) console.warn(`Gemini: used ${model} because ${failures[0].message}`);
       return out;
     } catch (e) {
       failures.push(e);
@@ -102,79 +103,59 @@ async function callGemini(req) {
   throw Object.assign(new Error(failures.map((e) => e.message).join(' | ')), { userMessage: failures[0].userMessage });
 }
 
-// finito/basso/medio/alto sono livelli indicati dall'utente
-const TYPE_MAP = { acquisto: 'purchase', finito: 'finished', basso: 'level:basso', medio: 'level:medio', alto: 'level:alto', presente: 'seen', pasto: 'meal' };
+// finished/low/medium/high sono livelli indicati dall'utente
+const TYPE_MAP = { purchase: 'purchase', finished: 'finished', low: 'level:low', medium: 'level:medium', high: 'level:high', present: 'seen', meal: 'meal' };
 
 function toActions(json) {
   const out = [];
-  for (const a of json.azioni || []) {
-    const type = TYPE_MAP[a.tipo];
+  for (const a of json.actions || []) {
+    const type = TYPE_MAP[a.type];
     if (!type) continue;
     if (type === 'meal') {
-      if (a.nota || a.nome) out.push({ type, note: a.nota || a.nome });
+      if (a.note || a.name) out.push({ type, note: a.note || a.name });
       continue;
     }
-    if (!a.nome) continue;
-    if (type.startsWith('level:')) out.push({ type: 'level', level: type.slice(6), name: a.nome, category: a.categoria });
-    else out.push({ type, name: a.nome, category: a.categoria });
+    if (!a.name) continue;
+    if (type.startsWith('level:')) out.push({ type: 'level', level: type.slice(6), name: a.name, category: a.category });
+    else out.push({ type, name: a.name, category: a.category });
   }
   return out;
 }
 
-const BASE_RULES = `Sei l'assistente di inventario domestico di una famiglia (${config.household}) in Italia.
-Rispondi SOLO con JSON nello schema richiesto.
-Usa SEMPRE il nome GENERICO della famiglia di prodotto, minuscolo, senza marche, formati, varieta' o quantita':
-"pasta" (mai penne, spaghetti, fusilli), "riso", "latte", "biscotti", "mele" (mai golden o gala), "yogurt",
-"passata di pomodoro", "formaggio" (per i formaggi comuni), "affettato", "carta igienica", "detersivo piatti".
-Le quantita' e i pesi non servono: non indicarli.
-Se esiste gia' un nome simile nell'elenco degli articoli noti, riusa ESATTAMENTE quel nome.`;
+// I prompt stanno nei file di lingua (prompts.*): cambiano con BOT_LANGUAGE, cosi' anche i nomi dei prodotti
+// e le risposte dell'AI escono nella lingua scelta.
+const baseRules = () => t('prompts.base', { household: config.household || t('prompts.householdDefault') });
 
 function knownBlock(known) {
-  return known.length ? `\nArticoli gia' noti: ${known.join(', ')}.` : '';
+  return known.length ? `\n${t('prompts.known', { names: known.join(', ') })}` : '';
 }
 
 // Scontrino: restituisce gli acquisti
 export async function parseReceipt({ imageBase64, mimeType, known }) {
   const json = await callGemini({
-    system: `${BASE_RULES}${knownBlock(known)}
-Ti viene data la foto o il PDF di uno scontrino oppure di una conferma d'ordine di spesa online. Estrai SOLO prodotti alimentari e per la casa/igiene che finiscono in dispensa, frigo o
-bagno. Ignora sacchetti, sconti, totali, resti, punti. Per ogni riga usa tipo "acquisto" (senza quantita'). Righe diverse dello stesso prodotto generico (es. due tipi di pasta) vanno riunite in un solo "acquisto".
-Ignora righe non consegnate o non disponibili (es. "prodotto non disponibile", "rimosso") e i resi; per i prodotti sostituiti conta quello consegnato.
-Imposta la categoria. In "risposta" scrivi una riga di riepilogo.`,
-    parts: [{ inlineData: { mimeType, data: imageBase64 } }, { text: 'Estrai gli acquisti da questo scontrino.' }],
+    system: `${baseRules()}${knownBlock(known)}\n${t('prompts.receipt')}`,
+    parts: [{ inlineData: { mimeType, data: imageBase64 } }, { text: t('prompts.receiptUser') }],
     schema: ACTION_SCHEMA,
   });
-  return { actions: toActions(json).filter((a) => a.type === 'purchase'), reply: json.risposta || '' };
+  return { actions: toActions(json).filter((a) => a.type === 'purchase'), reply: json.reply || '' };
 }
 
 // Foto di frigo/dispensa: restituisce cio' che si vede (tipo "presente")
 export async function parsePantryPhoto({ imageBase64, mimeType, known, caption }) {
   const json = await callGemini({
-    system: `${BASE_RULES}${knownBlock(known)}
-Ti viene data la foto del contenuto di un frigo, freezer o dispensa. Elenca i prodotti che riconosci con tipo "presente"
-(senza quantita'). Non inventare prodotti che non vedi chiaramente. In "risposta" indica in una riga
-quale zona sembra (frigo, dispensa, freezer).`,
-    parts: [{ inlineData: { mimeType, data: imageBase64 } }, { text: caption || 'Cosa vedi in questa foto?' }],
+    system: `${baseRules()}${knownBlock(known)}\n${t('prompts.pantry')}`,
+    parts: [{ inlineData: { mimeType, data: imageBase64 } }, { text: caption || t('prompts.pantryUser') }],
     schema: ACTION_SCHEMA,
   });
-  return { actions: toActions(json).filter((a) => a.type === 'seen'), reply: json.risposta || '' };
+  return { actions: toActions(json).filter((a) => a.type === 'seen'), reply: json.reply || '' };
 }
 
 // Messaggio libero della sera: cosa si e' cucinato/consumato/finito
 export async function parseMessage({ text, known }) {
   const json = await callGemini({
-    system: `${BASE_RULES}${knownBlock(known)}
-Ti viene dato un messaggio libero in italiano scritto a fine giornata. Estrai:
-- "pasto": cio' che e' stato cucinato (nota = descrizione breve, es. "risotto alle zucchine"). Non aggiungere altro per gli ingredienti.
-- "finito": prodotti che l'utente dice esplicitamente essere finiti o esauriti.
-- "basso": prodotti quasi finiti, "ne resta poco".
-- "medio": prodotti a meta' ("ne abbiamo ancora un po'").
-- "alto": prodotti dei quali dice di avere ancora tanto o la scorta piena.
-- "presente": prodotti che l'utente dice di avere in casa senza indicare quanto (es. "in dispensa c'e' la farina").
-- "acquisto": SOLO se dice di aver comprato o preso qualcosa adesso.
-Se il messaggio e' una domanda o non contiene informazioni utili, restituisci azioni vuote e rispondi brevemente in "risposta".`,
+    system: `${baseRules()}${knownBlock(known)}\n${t('prompts.message')}`,
     parts: [{ text }],
     schema: ACTION_SCHEMA,
   });
-  return { actions: toActions(json), reply: json.risposta || '' };
+  return { actions: toActions(json), reply: json.reply || '' };
 }

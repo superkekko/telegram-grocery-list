@@ -6,8 +6,8 @@ import { mimeFromPath } from '../src/telegram.js';
 const list = (t) => parseManualList(t).map((i) => `${i.name}:${i.level ?? '-'}`);
 
 test('elenco semplice, con o senza livello', () => {
-  assert.deepEqual(list('latte, pane basso, uova finite'), ['latte:-', 'pane:basso', 'uova:esaurito']);
-  assert.deepEqual(list('farina media; olio: poco\nzucchero alto'), ['farina:medio', 'olio:basso', 'zucchero:alto']);
+  assert.deepEqual(list('latte, pane basso, uova finite'), ['latte:-', 'pane:low', 'uova:out']);
+  assert.deepEqual(list('farina media; olio: poco\nzucchero alto'), ['farina:medium', 'olio:low', 'zucchero:high']);
 });
 test('i numeri sono ignorati (niente quantita), la virgola decimale non separa', () => {
   assert.deepEqual(list('2 yogurt, 3x pomodori, 1,5 latte, farina x3'), ['yogurt:-', 'pomodori:-', 'latte:-', 'farina:-']);

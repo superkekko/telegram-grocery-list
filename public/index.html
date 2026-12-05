@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Inventario casa</title>
+<title data-i18n="ui.title">Home inventory</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
@@ -88,20 +88,20 @@
 <body>
 <main>
   <header>
-    <h1>Inventario casa</h1>
-    <button class="ghost" id="undo" title="Annulla l'ultima registrazione fatta dal bot o dalla dashboard">Annulla ultima</button>
+    <h1 data-i18n="ui.title">Home inventory</h1>
+    <button class="ghost" id="undo" data-i18n="ui.undo" data-i18n-title="ui.undoTitle">Undo last</button>
   </header>
 
   <form class="add" id="addForm">
     <input id="addText" autocomplete="off" maxlength="800" enterkeyhint="done">
-    <button type="submit" aria-label="Aggiungi">+</button>
+    <button type="submit" data-i18n-aria="ui.addLabel">+</button>
   </form>
 
   <div class="tabs" role="tablist" id="tabs"></div>
   <div class="panel" role="tabpanel" id="panel"></div>
 
   <details id="mealsBox" hidden>
-    <summary>Ultimi pasti</summary>
+    <summary data-i18n="ui.mealsTitle">Latest meals</summary>
     <ul id="meals"></ul>
   </details>
 </main>
@@ -113,13 +113,38 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
 
-const LEVELS = [['esaurito', 'Esaurito'], ['basso', 'Basso'], ['medio', 'Medio'], ['alto', 'Alto']];
+// --- lingua -----------------------------------------------------------------
+// I testi arrivano dal server (/locale.json, lingua scelta con BOT_LANGUAGE): stessi file del bot.
+let M = {};
+const lookup = (obj, key) => key.split('.').reduce((o, k) => (o == null ? o : o[k]), obj);
+function T(key, params = {}) {
+  let v = lookup(M, key);
+  if (v == null) return key;
+  if (Array.isArray(v)) v = v.join('\n');
+  else if (typeof v === 'object' && 'other' in v) v = v[new Intl.PluralRules(M.meta.dateLocale).select(params.count)] ?? v.other;
+  return String(v).replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
+}
+const collate = (a, b) => String(a).localeCompare(String(b), M.meta.dateLocale);
+
+async function loadLocale() {
+  const res = await fetch('/locale.json');
+  if (!res.ok) throw new Error('locale ' + res.status);
+  M = await res.json();
+  document.documentElement.lang = M.meta.htmlLang;
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = T(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.title = T(el.dataset.i18nTitle); });
+  document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', T(el.dataset.i18nAria)); });
+  document.title = T('ui.title');
+}
+
+const LEVEL_KEYS = ['out', 'low', 'medium', 'high'];
 const TABS = [
-  { key: 'need', label: 'Da comprare', color: 'var(--need)', hint: 'Esauriti: da mettere nella lista della spesa.', empty: 'Niente da comprare.', add: 'segno come esauriti' },
-  { key: 'low', label: 'In esaurimento', color: 'var(--low)', hint: 'Bassi: i prossimi da comprare.', empty: 'Nulla sta per finire.', add: 'segno come bassi' },
-  { key: 'unc', label: 'Da ricontrollare', color: 'var(--unc)', hint: 'Non so ancora se ci sono o quanto durano: indica il livello per confermarli.', empty: 'Tutto sotto controllo.', add: 'segno da ricontrollare' },
-  { key: 'ok', label: 'In casa', color: 'var(--ok)', hint: 'Livello alto o medio.', empty: 'Ancora vuoto: manda uno scontrino al bot o aggiungi qualcosa qui sopra.', add: 'segno come presenti (alto, oppure il livello scritto: «latte basso»)' },
+  { key: 'need', color: 'var(--need)' },
+  { key: 'low', color: 'var(--low)' },
+  { key: 'unc', color: 'var(--unc)' },
+  { key: 'ok', color: 'var(--ok)' },
 ];
+const tabText = (key, field) => T(`ui.tabs.${key}.${field}`);
 
 let data = null;
 let active = 'need';
@@ -133,12 +158,12 @@ let busy = false;
 async function api(url, opts = {}) {
   const res = await fetch(url, { ...opts, headers: { 'content-type': 'application/json', ...(opts.headers || {}), Authorization: 'tma ' + (tg ? tg.initData : '') } });
   if (res.status === 401 || res.status === 403) {
-    const msg = res.status === 403 ? 'Utente non autorizzato.' : 'Apri la dashboard dal bot Telegram (pulsante in basso o /dashboard).';
-    document.querySelector('main').innerHTML = `<p class="empty" style="padding:40px 0">${msg}</p>`;
+    const msg = res.status === 403 ? T('ui.forbidden') : T('ui.loginRequired');
+    document.querySelector('main').innerHTML = `<p class="empty" style="padding:40px 0">${esc(msg)}</p>`;
     throw new Error(msg);
   }
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(body.error || 'Errore ' + res.status), { code: body.code });
+  if (!res.ok) throw Object.assign(new Error(body.error || T('ui.genericError', { status: res.status })), { code: body.code });
   return body;
 }
 
@@ -172,26 +197,27 @@ async function load() {
 function render() {
   $('tabs').innerHTML = TABS.map((t) => `
     <button class="tab" role="tab" data-tab="${t.key}" aria-selected="${t.key === active}">
-      <span class="dot" style="background:${t.color}"></span>${t.label}<span class="badge">${items(t.key).length}</span>
+      <span class="dot" style="background:${t.color}"></span>${esc(tabText(t.key, 'label'))}<span class="badge">${items(t.key).length}</span>
     </button>`).join('');
 
-  const tab = TABS.find((t) => t.key === active);
-  $('addText').placeholder = `Aggiungi a «${tab.label}»`;
-  $('addText').title = `Scrivi uno o più prodotti separati da virgola, ad esempio: latte, pasta basso. Li ${tab.add}.`;
-  $('addForm').querySelector('button').title = `Aggiungi (${tab.add})`;
+  const tabLabel = tabText(active, 'label');
+  const tabAction = tabText(active, 'add');
+  $('addText').placeholder = T('ui.addPlaceholder', { tab: tabLabel });
+  $('addText').title = T('ui.addHelp', { action: tabAction });
+  $('addForm').querySelector('button').title = T('ui.addButtonTitle', { action: tabAction });
 
   let list = items(active).slice();
-  if (active === 'low') list.sort((a, b) => a.days_left - b.days_left || a.name.localeCompare(b.name, 'it'));
-  else if (active === 'ok') list.sort((a, b) => a.category.localeCompare(b.category, 'it') || a.name.localeCompare(b.name, 'it'));
-  else list.sort((a, b) => a.name.localeCompare(b.name, 'it'));
+  if (active === 'low') list.sort((a, b) => a.days_left - b.days_left || collate(a.name, b.name));
+  else if (active === 'ok') list.sort((a, b) => collate(categoryLabel(a.category), categoryLabel(b.category)) || collate(a.name, b.name));
+  else list.sort((a, b) => collate(a.name, b.name));
 
-  let html = tab.hint ? `<p class="hint">${tab.hint}</p>` : '';
-  if (!list.length) html += `<p class="empty">${tab.empty}</p>`;
+  let html = `<p class="hint">${esc(tabText(active, 'hint'))}</p>`;
+  if (!list.length) html += `<p class="empty">${esc(tabText(active, 'empty'))}</p>`;
   else {
     html += '<ul>';
     let group = null;
     for (const i of list) {
-      if (active === 'ok' && i.category !== group) { group = i.category; html += `<li class="group">${esc(group)}</li>`; }
+      if (active === 'ok' && i.category !== group) { group = i.category; html += `<li class="group">${esc(categoryLabel(group))}</li>`; }
       html += rowHtml(i);
     }
     html += '</ul>';
@@ -202,54 +228,57 @@ function render() {
 
   const meals = data.meals || [];
   $('mealsBox').hidden = !meals.length;
-  $('meals').innerHTML = meals.map((m) => `<li><span>${esc(m.note)}</span><span>${new Date(m.ts).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}</span></li>`).join('');
+  $('meals').innerHTML = meals.map((m) => `<li><span>${esc(m.note)}</span><span>${new Date(m.ts).toLocaleDateString(M.meta.dateLocale, { day: '2-digit', month: '2-digit' })}</span></li>`).join('');
 }
+
+const categoryLabel = (key) => lookup(M, `categories.${key}`) ?? key;
 
 const ICON_EDIT = '<svg viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/></svg>';
 const ICON_TRASH = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
 
 function metaText(i) {
   const parts = [];
-  if (i.status === 'incerto') parts.push(i.cycle_n === 0 ? 'non so ancora quanto dura' : 'da verificare');
+  if (i.status === 'uncertain') parts.push(i.cycle_n === 0 ? T('ui.unknownCycle') : T('ui.toVerify'));
   else {
-    if (i.estimated) parts.push('stimato');
-    if (i.status === 'basso' && i.days_left > 0) { const d = Math.max(1, Math.round(i.days_left)); parts.push(`~${d} ${d === 1 ? 'giorno' : 'giorni'}`); }
+    if (i.estimated) parts.push(T('ui.estimated'));
+    if (i.status === 'low' && i.days_left > 0) parts.push(T('ui.daysLeft', { count: Math.max(1, Math.round(i.days_left)) }));
   }
   return parts.join(' · ');
 }
 
-// durata in giorni, senza zeri inutili: 14 -> "14", 3.5 -> "3,5"
-const fmtDays = (d) => String(Math.round(d * 10) / 10).replace('.', ',');
+// durata in giorni, senza zeri inutili e con il separatore decimale della lingua: 14 -> "14", 3.5 -> "3,5"
+const fmtDays = (d) => new Intl.NumberFormat(M.meta.dateLocale, { maximumFractionDigits: 1 }).format(d);
 
 function cycleHtml(i) {
   if (editingCycleId === i.id) {
-    return `<span class="cyc-edit">Dura
-      <input type="number" class="cycle-input" inputmode="decimal" min="0.5" max="365" step="0.5" value="${esc(i.cycle_days)}" aria-label="Durata in giorni di ${esc(i.name)}">
-      giorni
-      <button data-act="cycle-save">Salva</button>
-      ${i.cycle_manual ? '<button data-act="cycle-auto" title="Torna alla durata calcolata dagli acquisti">Auto</button>' : ''}
-      <button data-act="cycle-cancel">Annulla</button>
+    return `<span class="cyc-edit">${esc(T('ui.cycle.label'))}
+      <input type="number" class="cycle-input" inputmode="decimal" min="0.5" max="365" step="0.5" value="${esc(i.cycle_days)}" aria-label="${esc(T('ui.cycle.inputAria', { name: i.name }))}">
+      ${esc(T('ui.cycle.unit'))}
+      <button data-act="cycle-save">${esc(T('ui.cycle.save'))}</button>
+      ${i.cycle_manual ? `<button data-act="cycle-auto" title="${esc(T('ui.cycle.autoTitle'))}">${esc(T('ui.cycle.auto'))}</button>` : ''}
+      <button data-act="cycle-cancel">${esc(T('ui.cycle.cancel'))}</button>
     </span>`;
   }
-  const label = i.cycle_manual ? 'manuale' : i.cycle_n > 0 ? 'calcolata' : 'standard';
-  return `<button class="cyc" data-act="cycle" data-manual="${i.cycle_manual}" title="Tocca per modificare quanto dura (${label})" aria-label="Durata di ${esc(i.name)}: circa ${fmtDays(i.cycle_days)} giorni (${label}). Tocca per modificarla">⏱ ~${fmtDays(i.cycle_days)} giorni${i.cycle_manual ? ' ✎' : ''}</button>`;
+  const source = T(i.cycle_manual ? 'ui.cycle.sourceManual' : i.cycle_n > 0 ? 'ui.cycle.sourceLearned' : 'ui.cycle.sourceDefault');
+  const params = { count: i.cycle_days, days: fmtDays(i.cycle_days), name: i.name, source };
+  return `<button class="cyc" data-act="cycle" data-manual="${i.cycle_manual}" title="${esc(T('ui.cycle.chipTitle', params))}" aria-label="${esc(T('ui.cycle.chipAria', params))}">${esc(T('ui.cycle.chip', params))}${i.cycle_manual ? ' ✎' : ''}</button>`;
 }
 
 function rowHtml(i) {
   const meta = metaText(i);
   const name = editingId === i.id
-    ? `<input class="rename" data-id="${i.id}" value="${esc(i.name)}" maxlength="80" aria-label="Nuovo nome">`
-    : `<span class="name">${esc(i.name)}${meta ? `<span class="meta">${meta}</span>` : ''}${cycleHtml(i)}</span>`;
+    ? `<input class="rename" data-id="${i.id}" value="${esc(i.name)}" maxlength="80" aria-label="${esc(T('ui.renameInput'))}">`
+    : `<span class="name">${esc(i.name)}${meta ? `<span class="meta">${esc(meta)}</span>` : ''}${cycleHtml(i)}</span>`;
   // per i prodotti "da ricontrollare" il livello stimato non e' affidabile: nessuna scelta evidenziata
-  const shown = i.status === 'incerto' ? null : i.level;
+  const shown = i.status === 'uncertain' ? null : i.level;
   return `<li class="row" data-id="${i.id}">
     ${name}
     <span class="acts">
-      <button class="icon" data-act="edit" aria-label="Rinomina ${esc(i.name)}">${ICON_EDIT}</button>
-      <button class="icon danger" data-act="del" aria-label="Elimina ${esc(i.name)}">${ICON_TRASH}</button>
+      <button class="icon" data-act="edit" aria-label="${esc(T('ui.rename', { name: i.name }))}">${ICON_EDIT}</button>
+      <button class="icon danger" data-act="del" aria-label="${esc(T('ui.delete', { name: i.name }))}">${ICON_TRASH}</button>
     </span>
-    <span class="lvl" role="group" aria-label="Livello di ${esc(i.name)}">
-      ${LEVELS.map(([k, label]) => `<button class="seg" data-level="${k}" aria-pressed="${k === shown}">${label}</button>`).join('')}
+    <span class="lvl" role="group" aria-label="${esc(T('ui.levelGroup', { name: i.name }))}">
+      ${LEVEL_KEYS.map((k) => `<button class="seg" data-level="${k}" aria-pressed="${k === shown}">${esc(T('levels.' + k))}</button>`).join('')}
     </span>
   </li>`;
 }
@@ -276,9 +305,9 @@ async function saveRename(input) {
     } catch (e) {
       // il nome esiste gia': si puo' unire i due prodotti (utile per riunire "pasta penne" e "pasta fusilli" in "pasta")
       if (e.code !== 'exists') throw e;
-      if (!(await ask(`«${name}» esiste già. Unire i due prodotti? Lo storico viene riunito.`))) return;
+      if (!(await ask(T('ui.mergePrompt', { name })))) return;
       await api(`/api/items/${id}`, { method: 'PATCH', body: JSON.stringify({ name, merge: true }) });
-      toast('Prodotti uniti');
+      toast(T('ui.merged'));
     }
   });
 }
@@ -288,12 +317,12 @@ async function saveCycle(id, days) {
   let value = null;
   if (days !== null) {
     value = Number(String(days).replace(',', '.'));
-    if (!Number.isFinite(value) || value < 0.5 || value > 365) return toast('Inserisci una durata tra 0,5 e 365 giorni');
+    if (!Number.isFinite(value) || value < 0.5 || value > 365) return toast(T('ui.cycle.rangeError'));
   }
   editingCycleId = null;
   await run(async () => {
     await api(`/api/items/${id}`, { method: 'PATCH', body: JSON.stringify({ cycle_days: value }) });
-    toast(value === null ? 'Durata ripristinata (calcolata)' : `Durata impostata: ${fmtDays(value)} giorni`);
+    toast(value === null ? T('ui.cycle.resetToast') : T('ui.cycle.setToast', { count: value, days: fmtDays(value) }));
   });
 }
 
@@ -325,8 +354,8 @@ $('panel').addEventListener('click', async (ev) => {
   if (btn.dataset.act === 'cycle-save') return saveCycle(id, btn.closest('.cyc-edit').querySelector('input').value);
   if (btn.dataset.act === 'cycle-auto') return saveCycle(id, null);
   if (btn.dataset.act === 'del') {
-    if (await ask(`Eliminare «${item.name}»? Si perde anche il suo storico.`)) {
-      run(async () => { await api(`/api/items/${id}`, { method: 'DELETE' }); toast('Eliminato'); });
+    if (await ask(T('ui.deletePrompt', { name: item.name }))) {
+      run(async () => { await api(`/api/items/${id}`, { method: 'DELETE' }); toast(T('ui.deleted')); });
     }
   }
 });
@@ -349,21 +378,24 @@ $('addForm').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const text = $('addText').value.trim();
   if (!text) return;
-  const tab = TABS.find((t) => t.key === active);
   run(async () => {
     const r = await api('/api/items', { method: 'POST', body: JSON.stringify({ text, target: active }) });
     $('addText').value = '';
-    toast(`Aggiunti a «${tab.label}»: ${r.added.length}`);
+    toast(T('ui.added', { tab: tabText(active, 'label'), count: r.added.length }));
   });
 });
 
 $('undo').addEventListener('click', () => run(async () => {
   const r = await api('/api/undo', { method: 'POST' });
-  toast(r.ok ? 'Annullato: ' + (r.summary || 'ultima registrazione') : 'Niente da annullare');
+  toast(r.ok ? T('ui.undone', { what: r.summary || T('ui.undoneFallback') }) : T('ui.nothingToUndo'));
 }));
 
-load();
-setInterval(() => { if (editingId === null && editingCycleId === null && !busy) load().catch(() => {}); }, 60000);
+loadLocale()
+  .then(load)
+  .catch((e) => {
+    if (!document.querySelector('main .empty')) document.querySelector('main').innerHTML = `<p class="empty" style="padding:40px 0">${esc(M.ui ? T('ui.loadFailed') : e.message)}</p>`;
+  });
+setInterval(() => { if (editingId === null && editingCycleId === null && !busy && data) load().catch(() => {}); }, 60000);
 </script>
 </body>
 </html>

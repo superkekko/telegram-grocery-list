@@ -10,7 +10,7 @@ export function openDb(file) {
     CREATE TABLE IF NOT EXISTS items (
       id INTEGER PRIMARY KEY,
       name TEXT NOT NULL UNIQUE,
-      category TEXT NOT NULL DEFAULT 'altro',
+      category TEXT NOT NULL DEFAULT 'other',
       qty REAL NOT NULL DEFAULT 0,        -- livello di riempimento 0..1 alla data qty_ts (0 esaurito ... 1 alto)
       qty_ts INTEGER,                      -- ms
       rate REAL,                           -- livello perso al giorno (1 / cycle)

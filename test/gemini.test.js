@@ -13,7 +13,7 @@ const keepAlive = setInterval(() => {}, 1000);
 test.after(() => clearInterval(keepAlive));
 
 const ok = () =>
-  new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ azioni: [{ tipo: 'finito', nome: 'latte' }] }) }] } }] }), { status: 200 });
+  new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ actions: [{ type: 'finished', name: 'latte' }] }) }] } }] }), { status: 200 });
 const reset = () => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) });
 
 function stub(steps) {
@@ -36,7 +36,7 @@ test('riprova dopo ECONNRESET e poi riesce', async () => {
 test('risposta che non arriva: timeout per tentativo, poi errore chiaro', async () => {
   const calls = stub([(opts) => new Promise((_, rej) => opts.signal.addEventListener('abort', () => rej(opts.signal.reason)))]);
   const t0 = Date.now();
-  await assert.rejects(parseMessage({ text: 'x', known: [] }), /nessuna risposta in 1s/);
+  await assert.rejects(parseMessage({ text: 'x', known: [] }), /no response in 1s/);
   assert.equal(calls.length, 3);
   assert.ok(Date.now() - t0 < 6000);
 });
@@ -58,9 +58,9 @@ test('nei modelli Gemini 3 imposta thinkingLevel low', async () => {
 });
 
 test('i tipi di Gemini diventano azioni a livelli, senza quantita', async () => {
-  const tipi = ['acquisto', 'finito', 'basso', 'medio', 'alto', 'presente', 'pasto'].map((tipo) => ({ tipo, nome: 'latte', categoria: 'frigo', nota: 'risotto', quantita: 5 }));
-  stub([() => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ azioni: tipi }) }] } }] }), { status: 200 })]);
+  const tipi = ['purchase', 'finished', 'low', 'medium', 'high', 'present', 'meal'].map((type) => ({ type, name: 'latte', category: 'fridge', note: 'risotto', quantity: 5 }));
+  stub([() => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ actions: tipi }) }] } }] }), { status: 200 })]);
   const r = await parseMessage({ text: 'x', known: [] });
-  assert.deepEqual(r.actions.map((a) => (a.level ? `${a.type}:${a.level}` : a.type)), ['purchase', 'finished', 'level:basso', 'level:medio', 'level:alto', 'seen', 'meal']);
+  assert.deepEqual(r.actions.map((a) => (a.level ? `${a.type}:${a.level}` : a.type)), ['purchase', 'finished', 'level:low', 'level:medium', 'level:high', 'seen', 'meal']);
   assert.ok(r.actions.every((a) => a.qty === undefined));
 });

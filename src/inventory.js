@@ -1,10 +1,18 @@
 import crypto from 'node:crypto';
 import { transaction, getMeta, setMeta } from './db.js';
+import { t, collate } from './i18n.js';
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 
-export const CATEGORIES = ['frigo', 'dispensa', 'freezer', 'frutta e verdura', 'pane', 'casa e igiene', 'altro'];
+// Chiavi interne stabili (salvate nel database); le etichette visibili stanno nei file di lingua (categories.*)
+export const CATEGORIES = ['fridge', 'pantry', 'freezer', 'produce', 'bread', 'household', 'other'];
+
+// Nomi italiani usati dalle versioni precedenti -> chiavi attuali (migrazione del database)
+export const LEGACY_CATEGORIES = {
+  frigo: 'fridge', dispensa: 'pantry', freezer: 'freezer', 'frutta e verdura': 'produce',
+  pane: 'bread', 'casa e igiene': 'household', altro: 'other',
+};
 
 export function normName(name) {
   return String(name || '')
@@ -17,7 +25,7 @@ export function normName(name) {
 // Modello a livelli
 //
 // Niente quantita': ogni prodotto ha un "livello di riempimento" da 0 a 1 che i
-// quattro livelli visibili (esaurito, basso, medio, alto) riassumono.
+// quattro livelli visibili (out = esaurito, low = basso, medium = medio, high = alto) riassumono.
 //
 //  - un acquisto riporta il livello a 1 (alto), qualunque sia la quantita' comprata;
 //  - da li' il livello scende linearmente fino a 0 in `cycle` giorni (la durata tipica);
@@ -30,17 +38,17 @@ export function normName(name) {
 //    "basso/esaurito" fatte solo su quella finiscono in "da ricontrollare" invece che in lista spesa.
 // ---------------------------------------------------------------------------
 
-export const LEVELS = { esaurito: 0, basso: 0.2, medio: 0.5, alto: 1 };
+export const LEVELS = { out: 0, low: 0.2, medium: 0.5, high: 1 };
 export const LEVEL_NAMES = Object.keys(LEVELS);
 
-const PRIOR_DAYS = { frigo: 7, dispensa: 21, freezer: 30, 'frutta e verdura': 5, pane: 3, 'casa e igiene': 30, altro: 14 };
+const PRIOR_DAYS = { fridge: 7, pantry: 21, freezer: 30, produce: 5, bread: 3, household: 30, other: 14 };
 export const priorDays = (category) => PRIOR_DAYS[category] ?? 14;
 
 export function levelOf(fill) {
-  if (fill <= 0.05) return 'esaurito';
-  if (fill <= 0.3) return 'basso';
-  if (fill <= 0.65) return 'medio';
-  return 'alto';
+  if (fill <= 0.05) return 'out';
+  if (fill <= 0.3) return 'low';
+  if (fill <= 0.65) return 'medium';
+  return 'high';
 }
 
 // Vecchi eventi "set" con quantita' in confezioni -> livello
@@ -78,7 +86,7 @@ const clamp01 = (n) => Math.min(1, Math.max(0, Number(n) || 0));
 // Rigioca gli eventi non annullati di un articolo e restituisce lo stato.
 // `manual`: durata in giorni impostata a mano dall'utente; se presente vince sulla durata appresa
 // (le osservazioni vengono comunque raccolte, cosi' ripristinando l'automatico si ritrova il valore appreso).
-export function replay(events, category = 'altro', manual = null) {
+export function replay(events, category = 'other', manual = null) {
   const prior = priorDays(category);
   const fixed = manual != null && manual > 0 ? manual : null;
   const st = { qty: 0, qty_ts: null, cycle: fixed ?? prior, cycle_n: 0, last_purchase_ts: null, doubt: 0, basis: null };
@@ -148,8 +156,8 @@ export function estimate(item, now = Date.now()) {
   const trusted = item.cycle_n > 0 || item.basis === 'level' || manual;
 
   let status = 'ok';
-  if (item.doubt) status = 'incerto';
-  else if (level === 'esaurito' || level === 'basso') status = trusted ? level : 'incerto';
+  if (item.doubt) status = 'uncertain';
+  else if (level === 'out' || level === 'low') status = trusted ? level : 'uncertain';
 
   const cycle = item.cycle || 14;
   return {
@@ -158,7 +166,7 @@ export function estimate(item, now = Date.now()) {
     category: item.category,
     fill: Math.round(eff * 100) / 100,
     level,
-    status, // ok | basso | esaurito | incerto
+    status, // ok | low | out | uncertain
     estimated: item.qty - eff > 0.02, // il livello attuale e' dedotto dal tempo, non detto da qualcuno
     days_left: Math.round(eff * cycle * 10) / 10, // giorni stimati alla fine
     cycle_days: Math.round(cycle * 10) / 10,
@@ -180,6 +188,17 @@ export function httpError(status, message, code) {
 export class Inventory {
   constructor(db) {
     this.db = db;
+    // categorie salvate con il nome italiano (versioni precedenti): si passa alle chiavi stabili
+    if (getMeta(db, 'categories') !== 'keys-v1') {
+      transaction(db, () => {
+        const update = db.prepare('UPDATE items SET category = ? WHERE id = ?');
+        for (const { id, category } of db.prepare('SELECT id, category FROM items').all()) {
+          if (CATEGORIES.includes(category)) continue;
+          update.run(LEGACY_CATEGORIES[category] ?? 'other', id);
+        }
+        setMeta(db, 'categories', 'keys-v1');
+      });
+    }
     // database creati con il vecchio modello a quantita': si ricalcola tutto dagli eventi (restano tutti)
     if (getMeta(db, 'model') !== 'levels-v1') {
       for (const { id } of db.prepare('SELECT id FROM items').all()) this.recompute(id);
@@ -196,7 +215,7 @@ export class Inventory {
     if (!n) return null;
     let item = this.db.prepare('SELECT * FROM items WHERE name = ?').get(n);
     if (!item) {
-      const cat = CATEGORIES.includes(category) ? category : 'altro';
+      const cat = CATEGORIES.includes(category) ? category : 'other';
       const info = this.db.prepare('INSERT INTO items(name, category) VALUES(?, ?)').run(n, cat);
       item = this.db.prepare('SELECT * FROM items WHERE id = ?').get(info.lastInsertRowid);
     }
@@ -274,11 +293,11 @@ export class Inventory {
   // need = esauriti, low = bassi (separati), uncertain = da ricontrollare, ok = alto/medio
   shopping(now = Date.now()) {
     const items = this.all(now);
-    const byName = (a, b) => a.name.localeCompare(b.name, 'it');
+    const byName = (a, b) => collate(a.name, b.name);
     return {
-      need: items.filter((i) => i.status === 'esaurito').sort(byName),
-      low: items.filter((i) => i.status === 'basso').sort((a, b) => a.days_left - b.days_left || byName(a, b)),
-      uncertain: items.filter((i) => i.status === 'incerto').sort(byName),
+      need: items.filter((i) => i.status === 'out').sort(byName),
+      low: items.filter((i) => i.status === 'low').sort((a, b) => a.days_left - b.days_left || byName(a, b)),
+      uncertain: items.filter((i) => i.status === 'uncertain').sort(byName),
       ok: items.filter((i) => i.status === 'ok').sort(byName),
     };
   }
@@ -295,11 +314,11 @@ export class Inventory {
   // Se ne esiste gia' uno con quel nome: 409 (codice "exists"), oppure con merge:true i due vengono uniti.
   renameItem(id, newName, { merge = false } = {}) {
     const name = normName(newName);
-    if (!name) throw httpError(400, 'Il nome non puo\' essere vuoto');
-    if (!this.db.prepare('SELECT id FROM items WHERE id = ?').get(id)) throw httpError(404, 'Prodotto non trovato');
+    if (!name) throw httpError(400, t('errors.nameEmpty'));
+    if (!this.db.prepare('SELECT id FROM items WHERE id = ?').get(id)) throw httpError(404, t('errors.itemNotFound'));
     const clash = this.db.prepare('SELECT id FROM items WHERE name = ? AND id != ?').get(name, id);
     if (clash) {
-      if (!merge) throw httpError(409, 'Esiste gia\' un prodotto con questo nome', 'exists');
+      if (!merge) throw httpError(409, t('errors.nameExists'), 'exists');
       this.mergeItems(id, clash.id);
       return name;
     }
@@ -309,12 +328,12 @@ export class Inventory {
 
   // Imposta a mano la durata (in giorni) di un prodotto; days = null ripristina la durata appresa.
   setCycle(id, days) {
-    if (!this.db.prepare('SELECT id FROM items WHERE id = ?').get(id)) throw httpError(404, 'Prodotto non trovato');
+    if (!this.db.prepare('SELECT id FROM items WHERE id = ?').get(id)) throw httpError(404, t('errors.itemNotFound'));
     let value = null;
     if (days !== null) {
       value = Number(days);
       if (!Number.isFinite(value) || value < 0.5 || value > 365) {
-        throw httpError(400, 'La durata deve essere tra 0,5 e 365 giorni');
+        throw httpError(400, t('errors.cycleRange'));
       }
       value = Math.round(value * 10) / 10;
     }
@@ -336,7 +355,7 @@ export class Inventory {
 
   // Cancella l'articolo e il suo storico (non annullabile con /annulla).
   deleteItem(id) {
-    if (!this.db.prepare('SELECT id FROM items WHERE id = ?').get(id)) throw httpError(404, 'Prodotto non trovato');
+    if (!this.db.prepare('SELECT id FROM items WHERE id = ?').get(id)) throw httpError(404, t('errors.itemNotFound'));
     transaction(this.db, () => {
       this.db.prepare('DELETE FROM events WHERE item_id = ?').run(id);
       this.db.prepare('DELETE FROM items WHERE id = ?').run(id);

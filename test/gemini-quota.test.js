@@ -13,7 +13,7 @@ const { Inventory } = await import('../src/inventory.js');
 const { createBot } = await import('../src/bot.js');
 
 const quota = () => new Response(JSON.stringify({ error: { code: 429, message: 'You exceeded your current quota, please check your plan and billing details.' } }), { status: 429 });
-const ok = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ azioni: [{ tipo: 'finito', nome: 'pane' }] }) }] } }] }), { status: 200 });
+const ok = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ actions: [{ type: 'finished', name: 'pane' }] }) }] } }] }), { status: 200 });
 
 const sent = [];
 const gemini = [];
