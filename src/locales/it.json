@@ -1,0 +1,236 @@
+{
+  "meta": { "name": "Italiano", "dateLocale": "it-IT", "htmlLang": "it" },
+
+  "levels": { "out": "Esaurito", "low": "Basso", "medium": "Medio", "high": "Alto" },
+  "levelWords": {
+    "high": ["alto", "alta", "pieno", "piena"],
+    "medium": ["medio", "media"],
+    "low": ["basso", "bassa", "bassi", "basse", "poco", "poca"],
+    "out": ["esaurito", "esaurita", "esauriti", "esaurite", "finito", "finita", "finiti", "finite"]
+  },
+  "categories": {
+    "fridge": "frigo",
+    "pantry": "dispensa",
+    "freezer": "freezer",
+    "produce": "frutta e verdura",
+    "bread": "pane",
+    "household": "casa e igiene",
+    "other": "altro"
+  },
+
+  "errors": {
+    "unauthorized": "Utente non autorizzato",
+    "openFromBot": "Apri la dashboard dal bot Telegram",
+    "invalidTab": "Scheda non valida",
+    "noProducts": "Scrivi almeno un prodotto",
+    "itemNotFound": "Prodotto non trovato",
+    "nothingToChange": "Niente da modificare",
+    "invalidLevel": "Livello non valido",
+    "internal": "Errore interno",
+    "nameEmpty": "Il nome non puo' essere vuoto",
+    "nameExists": "Esiste gia' un prodotto con questo nome",
+    "cycleRange": "La durata deve essere tra 0,5 e 365 giorni"
+  },
+
+  "history": {
+    "manualAdd": "aggiunti a mano ({target}): {names}",
+    "levelSet": "{name}: {level}"
+  },
+
+  "ui": {
+    "title": "Inventario casa",
+    "undo": "Annulla ultima",
+    "undoTitle": "Annulla l'ultima registrazione fatta dal bot o dalla dashboard",
+    "addLabel": "Aggiungi",
+    "mealsTitle": "Ultimi pasti",
+    "addPlaceholder": "Aggiungi a «{tab}»",
+    "addHelp": "Scrivi uno o più prodotti separati da virgola, ad esempio: latte, pasta basso. Li {action}.",
+    "addButtonTitle": "Aggiungi ({action})",
+    "added": "Aggiunti a «{tab}»: {count}",
+    "forbidden": "Utente non autorizzato.",
+    "loginRequired": "Apri la dashboard dal bot Telegram (pulsante in basso o /dashboard).",
+    "genericError": "Errore {status}",
+    "loadFailed": "Impossibile caricare la dashboard.",
+    "unknownCycle": "non so ancora quanto dura",
+    "toVerify": "da verificare",
+    "estimated": "stimato",
+    "daysLeft": { "one": "~{count} giorno", "other": "~{count} giorni" },
+    "rename": "Rinomina {name}",
+    "delete": "Elimina {name}",
+    "renameInput": "Nuovo nome",
+    "levelGroup": "Livello di {name}",
+    "mergePrompt": "«{name}» esiste già. Unire i due prodotti? Lo storico viene riunito.",
+    "merged": "Prodotti uniti",
+    "deletePrompt": "Eliminare «{name}»? Si perde anche il suo storico.",
+    "deleted": "Eliminato",
+    "undone": "Annullato: {what}",
+    "undoneFallback": "ultima registrazione",
+    "nothingToUndo": "Niente da annullare",
+    "cycle": {
+      "label": "Dura",
+      "unit": "giorni",
+      "save": "Salva",
+      "auto": "Auto",
+      "autoTitle": "Torna alla durata calcolata dagli acquisti",
+      "cancel": "Annulla",
+      "inputAria": "Durata in giorni di {name}",
+      "chip": { "one": "⏱ ~{days} giorno", "other": "⏱ ~{days} giorni" },
+      "chipTitle": "Tocca per modificare quanto dura ({source})",
+      "chipAria": {
+        "one": "Durata di {name}: circa {days} giorno ({source}). Tocca per modificarla",
+        "other": "Durata di {name}: circa {days} giorni ({source}). Tocca per modificarla"
+      },
+      "sourceManual": "manuale",
+      "sourceLearned": "calcolata",
+      "sourceDefault": "standard",
+      "rangeError": "Inserisci una durata tra 0,5 e 365 giorni",
+      "resetToast": "Durata ripristinata (calcolata)",
+      "setToast": { "one": "Durata impostata: {days} giorno", "other": "Durata impostata: {days} giorni" }
+    },
+    "tabs": {
+      "need": {
+        "label": "Da comprare",
+        "hint": "Esauriti: da mettere nella lista della spesa.",
+        "empty": "Niente da comprare.",
+        "add": "segno come esauriti"
+      },
+      "low": {
+        "label": "In esaurimento",
+        "hint": "Bassi: i prossimi da comprare.",
+        "empty": "Nulla sta per finire.",
+        "add": "segno come bassi"
+      },
+      "unc": {
+        "label": "Da ricontrollare",
+        "hint": "Non so ancora se ci sono o quanto durano: indica il livello per confermarli.",
+        "empty": "Tutto sotto controllo.",
+        "add": "segno da ricontrollare"
+      },
+      "ok": {
+        "label": "In casa",
+        "hint": "Livello alto o medio.",
+        "empty": "Ancora vuoto: manda uno scontrino al bot o aggiungi qualcosa qui sopra.",
+        "add": "segno come presenti (alto, oppure il livello scritto: «latte basso»)"
+      }
+    }
+  },
+
+  "bot": {
+    "menuButton": "Dashboard",
+    "shopping": {
+      "out": "Esauriti",
+      "low": "Bassi",
+      "uncertain": "Non sono sicuro (da ricontrollare)",
+      "estimated": "stimato",
+      "empty": "Per ora non manca nulla secondo le mie stime."
+    },
+    "applied": {
+      "bought": "🛒 Comprati: {names}",
+      "high": "🟢 Alto: {names}",
+      "medium": "🟡 Medio: {names}",
+      "low": "🟠 Basso: {names}",
+      "out": "⛔ Esauriti: {names}",
+      "seen": "👁 Visti: {names}"
+    },
+    "receiptEmpty": "Non sono riuscito a leggere prodotti da questo scontrino. Riprova con una foto piu' nitida e dritta, oppure con il PDF.",
+    "receiptDone": "{applied}\n\n<i>Qualcosa non torna? /annulla</i>",
+    "pantryEmpty": "Non riconosco prodotti in questa foto.",
+    "pantryMissing": "❓ Pensavo ci fossero ma non li vedo: {names}.\nSe sono finiti scrivimelo.",
+    "correctFooter": "<i>/annulla per correggere</i>",
+    "textUnknown": "Non ho capito cosa e' cambiato. Puoi scrivermi cosa avete mangiato, cosa e' finito o cosa avete comprato.",
+    "yourId": "Il tuo ID Telegram e' <code>{id}</code>",
+    "help": [
+      "<b>Inventario di casa</b>",
+      "📸 Foto dello <b>scontrino</b>: aggiungo gli acquisti",
+      "📸 Foto di <b>frigo/dispensa</b>: aggiorno cio' che vedo",
+      "✍️ Scrivimi la sera: \"cena risotto zucchine, finiti i biscotti, la pasta e' quasi finita\"",
+      "",
+      "/aggiungi latte, pasta basso - segna prodotti in casa (livello: alto, medio, basso, finito)",
+      "/dashboard - apri la dashboard",
+      "/manca - cosa comprare",
+      "/inventario - tutto cio' che penso ci sia",
+      "/pasti - ultimi pasti registrati",
+      "/annulla - annulla l'ultima registrazione"
+    ],
+    "dashboardMissing": "Dashboard non configurata: manca WEBAPP_URL nel file .env.",
+    "dashboardOpen": "Apri la dashboard:",
+    "dashboardButton": "📊 Dashboard",
+    "inventoryEmpty": "Inventario ancora vuoto: mandami uno scontrino.",
+    "mealsEmpty": "Nessun pasto registrato.",
+    "undone": "Annullato: {what}",
+    "nothingToUndo": "Non c'e' nulla da annullare.",
+    "addUsage": "Scrivimi cosa aggiungere, ad esempio:\n<code>/aggiungi latte, pane, pasta basso</code>\nSenza livello li segno come <b>alto</b>. Livelli: alto, medio, basso, finito.",
+    "addSummary": "aggiornati a mano: {list}",
+    "addDone": "➕ Aggiornati: {list}\n\n<i>/annulla per correggere</i>",
+    "fileType": "Posso leggere solo foto, immagini e PDF.",
+    "fileTooBig": "File troppo grande (massimo 10 MB).",
+    "whatPhoto": "Cos'e' questa foto?",
+    "buttonReceipt": "🧾 Scontrino",
+    "buttonPantry": "🧊 Frigo/dispensa",
+    "photoExpired": "Foto scaduta, rimandamela.",
+    "readingReceipt": "🧾 Leggo lo scontrino...",
+    "readingPantry": "🧊 Guardo la foto...",
+    "errorAi": "⚠️ {message}\n\n<i>Non ho registrato nulla: riprova o rimanda la foto piu' tardi.</i>",
+    "errorGeneric": "Qualcosa e' andato storto: {message}",
+    "reminder": "🛒 <b>Lista spesa di oggi</b>\n\n{list}",
+    "captionReceipt": "scontrin|spesa",
+    "captionPantry": "frigo|dispensa|freezer|congelator|credenza"
+  },
+
+  "gemini": {
+    "noKey": "Manca la chiave di Gemini: imposta GEMINI_API_KEY nel file .env.",
+    "network": "Non riesco a contattare Gemini (timeout o problema di rete): riprova tra poco.",
+    "badReply": "Gemini ha dato una risposta che non riesco a leggere: riprova.",
+    "rateLimited": "Troppe richieste a Gemini in poco tempo: riprova tra {wait}.",
+    "pacificNote": "La quota giornaliera si azzera a mezzanotte (ora del Pacifico, circa le 9 del mattino in Italia).",
+    "dailyQuota": "Hai finito la quota giornaliera di Gemini per il modello {model}. {note} Intanto puoi usare un altro modello (GEMINI_MODEL) oppure attivare la fatturazione in AI Studio.",
+    "quotaExhausted": "La quota di Gemini per il modello {model} e' esaurita (limite del piano gratuito). Riprova piu' tardi, oppure cambia modello (GEMINI_MODEL): i limiti di ogni modello sono visibili in AI Studio.",
+    "overloaded": "Gemini e' sovraccarico o non disponibile in questo momento: riprova tra qualche minuto.",
+    "badKey": "La chiave di Gemini non e' valida o non ha i permessi: controlla GEMINI_API_KEY nel file .env.",
+    "modelNotFound": "Il modello {model} non risulta disponibile per la tua chiave: controlla GEMINI_MODEL nel file .env.",
+    "rejected": "Gemini ha rifiutato la richiesta ({status}). Riprova; se si ripete, il dettaglio e' nei log."
+  },
+
+  "units": {
+    "seconds": { "one": "{count} secondo", "other": "{count} secondi" }
+  },
+
+  "prompts": {
+    "householdDefault": "2 adulti e 3 bambini piccoli",
+    "base": [
+      "Sei l'assistente di inventario domestico di una famiglia ({household}) in Italia.",
+      "Rispondi SOLO con JSON nello schema richiesto.",
+      "Scrivi i nomi dei prodotti e il campo \"reply\" in italiano.",
+      "Usa SEMPRE il nome GENERICO della famiglia di prodotto, minuscolo, senza marche, formati, varieta' o quantita':",
+      "\"pasta\" (mai penne, spaghetti, fusilli), \"riso\", \"latte\", \"biscotti\", \"mele\" (mai golden o gala), \"yogurt\",",
+      "\"passata di pomodoro\", \"formaggio\" (per i formaggi comuni), \"affettato\", \"carta igienica\", \"detersivo piatti\".",
+      "Le quantita' e i pesi non servono: non indicarli.",
+      "Se esiste gia' un nome simile nell'elenco degli articoli noti, riusa ESATTAMENTE quel nome."
+    ],
+    "known": "Articoli gia' noti: {names}.",
+    "receipt": [
+      "Ti viene data la foto o il PDF di uno scontrino oppure di una conferma d'ordine di spesa online. Estrai SOLO prodotti alimentari e per la casa/igiene che finiscono in dispensa, frigo o",
+      "bagno. Ignora sacchetti, sconti, totali, resti, punti. Per ogni riga usa type \"purchase\" (senza quantita'). Righe diverse dello stesso prodotto generico (es. due tipi di pasta) vanno riunite in un solo \"purchase\".",
+      "Ignora righe non consegnate o non disponibili (es. \"prodotto non disponibile\", \"rimosso\") e i resi; per i prodotti sostituiti conta quello consegnato.",
+      "Imposta la categoria. In \"reply\" scrivi una riga di riepilogo."
+    ],
+    "receiptUser": "Estrai gli acquisti da questo scontrino.",
+    "pantry": [
+      "Ti viene data la foto del contenuto di un frigo, freezer o dispensa. Elenca i prodotti che riconosci con type \"present\"",
+      "(senza quantita'). Non inventare prodotti che non vedi chiaramente. In \"reply\" indica in una riga",
+      "quale zona sembra (frigo, dispensa, freezer)."
+    ],
+    "pantryUser": "Cosa vedi in questa foto?",
+    "message": [
+      "Ti viene dato un messaggio libero in italiano scritto a fine giornata. Estrai:",
+      "- \"meal\": cio' che e' stato cucinato (note = descrizione breve, es. \"risotto alle zucchine\"). Non aggiungere altro per gli ingredienti.",
+      "- \"finished\": prodotti che l'utente dice esplicitamente essere finiti o esauriti.",
+      "- \"low\": prodotti quasi finiti, \"ne resta poco\".",
+      "- \"medium\": prodotti a meta' (\"ne abbiamo ancora un po'\").",
+      "- \"high\": prodotti dei quali dice di avere ancora tanto o la scorta piena.",
+      "- \"present\": prodotti che l'utente dice di avere in casa senza indicare quanto (es. \"in dispensa c'e' la farina\").",
+      "- \"purchase\": SOLO se dice di aver comprato o preso qualcosa adesso.",
+      "Se il messaggio e' una domanda o non contiene informazioni utili, restituisci azioni vuote e rispondi brevemente in \"reply\"."
+    ]
+  }
+}

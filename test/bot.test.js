@@ -17,7 +17,7 @@ globalThis.fetch = async (url, opts) => {
   url = String(url);
   if (url.includes('generativelanguage')) {
     geminiBody = JSON.parse(opts.body);
-    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ azioni: [{ tipo: 'acquisto', nome: 'latte', categoria: 'frigo' }] }) }] } }] }), { status: 200 });
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ actions: [{ type: 'purchase', name: 'latte', category: 'fridge' }] }) }] } }] }), { status: 200 });
   }
   if (url.includes('/file/bot')) return new Response(Buffer.from('%PDF-1.4 finto'), { status: 200 });
   const method = url.split('/').pop();
@@ -38,7 +38,7 @@ const names = (inv) => inv.all().map((i) => `${i.name}:${i.level}`);
 test('/aggiungi segna i prodotti come presenti (alto) o con il livello scritto', async () => {
   const { inv, bot } = setup();
   await bot.onUpdate(msg({ text: '/aggiungi latte, 2 yogurt, pasta basso' }));
-  assert.deepEqual(names(inv).sort(), ['latte:alto', 'pasta:basso', 'yogurt:alto']);
+  assert.deepEqual(names(inv).sort(), ['latte:high', 'pasta:low', 'yogurt:high']);
   assert.ok(inv.history().every((e) => e.source === 'manual'));
   assert.match(sent.at(-1), /Aggiornati: latte \(alto\), yogurt \(alto\), pasta \(basso\)/);
 });
@@ -54,7 +54,7 @@ test('un PDF viene letto come scontrino e gli acquisti finiscono in inventario',
   const { inv, bot } = setup();
   await bot.onUpdate(msg({ document: { file_id: 'F', mime_type: 'application/pdf', file_size: 50_000 } }));
   assert.equal(geminiBody.contents[0].parts[0].inlineData.mimeType, 'application/pdf');
-  assert.deepEqual(names(inv), ['latte:alto']);
+  assert.deepEqual(names(inv), ['latte:high']);
   assert.match(sent.at(-1), /Comprati: latte/);
 });
 
@@ -76,7 +76,7 @@ test('un utente non in whitelist viene ignorato', async () => {
 
 test('/manca separa esauriti e bassi', async () => {
   const { inv, bot } = setup();
-  inv.apply([{ type: 'finished', name: 'pane', category: 'pane' }, { type: 'level', name: 'latte', level: 'basso', category: 'frigo' }], {});
+  inv.apply([{ type: 'finished', name: 'pane', category: 'bread' }, { type: 'level', name: 'latte', level: 'low', category: 'fridge' }], {});
   await bot.onUpdate(msg({ text: '/manca' }));
   const t = sent.at(-1);
   assert.match(t, /Esauriti<\/b>\n• pane/);

@@ -3,39 +3,59 @@ import * as tg from './telegram.js';
 import { esc } from './telegram.js';
 import * as ai from './gemini.js';
 import { parseManualList } from './manual.js';
-import { levelOf, LEVEL_NAMES } from './inventory.js';
+import { levelOf } from './inventory.js';
+import { t, formatDate, categoryLabel, levelLabel } from './i18n.js';
 
 const MAX_FILE = 10 * 1024 * 1024; // PDF/immagini: margine rispetto ai 20 MB di Telegram e al limite di Gemini
 
-const DAY = 86_400_000;
 const pending = new Map(); // chatId:messageId -> {fileId, user}
 
+// Comandi accettati in tutte le lingue: nome scritto dall'utente -> comando interno.
+// Per aggiungere una lingua basta aggiungere i suoi nomi qui e nel testo di aiuto (bot.help).
+const COMMANDS = {
+  start: 'help', help: 'help',
+  id: 'id',
+  dashboard: 'dashboard',
+  manca: 'missing', missing: 'missing',
+  inventario: 'inventory', inventory: 'inventory',
+  pasti: 'meals', meals: 'meals',
+  annulla: 'undo', undo: 'undo',
+  aggiungi: 'add', add: 'add',
+};
+
+// "/aggiungi@MioBot latte, pane" -> { name: 'add', args: 'latte, pane' }
+export function parseCommand(text) {
+  const m = String(text).match(/^\/(\w+)(?:@\w+)?(?:\s+([\s\S]*))?$/);
+  if (!m) return null;
+  const name = COMMANDS[m[1].toLowerCase()];
+  return name ? { name, args: (m[2] || '').trim() } : null;
+}
 
 export function formatShopping(s) {
   const out = [];
-  const mark = (i) => (i.estimated ? ' <i>(stimato)</i>' : '');
-  if (s.need.length) out.push('<b>Esauriti</b>\n' + s.need.map((i) => `• ${esc(i.name)}${mark(i)}`).join('\n'));
-  if (s.low.length) out.push('<b>Bassi</b>\n' + s.low.map((i) => `• ${esc(i.name)}${mark(i)}`).join('\n'));
+  const mark = (i) => (i.estimated ? ` <i>(${t('bot.shopping.estimated')})</i>` : '');
+  if (s.need.length) out.push(`<b>${t('bot.shopping.out')}</b>\n` + s.need.map((i) => `• ${esc(i.name)}${mark(i)}`).join('\n'));
+  if (s.low.length) out.push(`<b>${t('bot.shopping.low')}</b>\n` + s.low.map((i) => `• ${esc(i.name)}${mark(i)}`).join('\n'));
   if (s.uncertain.length)
-    out.push('<b>Non sono sicuro (da ricontrollare)</b>\n' + s.uncertain.map((i) => `• ${esc(i.name)}`).join('\n'));
-  return out.length ? out.join('\n\n') : 'Per ora non manca nulla secondo le mie stime.';
+    out.push(`<b>${t('bot.shopping.uncertain')}</b>\n` + s.uncertain.map((i) => `• ${esc(i.name)}`).join('\n'));
+  return out.length ? out.join('\n\n') : t('bot.shopping.empty');
 }
 
 function formatApplied(lines) {
   const names = (list) => list.map((l) => esc(l.name)).join(', ');
-  const lv = (l) => (l.type === 'finished' ? 'esaurito' : l.type === 'level' ? levelOf(l.qty) : null);
+  const lv = (l) => (l.type === 'finished' ? 'out' : l.type === 'level' ? levelOf(l.qty) : null);
   const byLevel = (name) => lines.filter((l) => lv(l) === name);
   const out = [];
   const meals = lines.filter((l) => l.type === 'meal');
   if (meals.length) out.push('🍽 ' + meals.map((m) => esc(m.note)).join(', '));
   const buy = lines.filter((l) => l.type === 'purchase');
-  if (buy.length) out.push('🛒 Comprati: ' + names(buy));
-  if (byLevel('alto').length) out.push('🟢 Alto: ' + names(byLevel('alto')));
-  if (byLevel('medio').length) out.push('🟡 Medio: ' + names(byLevel('medio')));
-  if (byLevel('basso').length) out.push('🟠 Basso: ' + names(byLevel('basso')));
-  if (byLevel('esaurito').length) out.push('⛔ Esauriti: ' + names(byLevel('esaurito')));
+  if (buy.length) out.push(t('bot.applied.bought', { names: names(buy) }));
+  for (const level of ['high', 'medium', 'low', 'out']) {
+    const list = byLevel(level);
+    if (list.length) out.push(t(`bot.applied.${level}`, { names: names(list) }));
+  }
   const seen = lines.filter((l) => l.type === 'seen');
-  if (seen.length) out.push('👁 Visti: ' + names(seen));
+  if (seen.length) out.push(t('bot.applied.seen', { names: names(seen) }));
   return out.join('\n');
 }
 
@@ -51,9 +71,9 @@ export function createBot(inv) {
       mimeType: img.mimeType,
       known: inv.knownNames(),
     });
-    if (!actions.length) return tg.send(chatId, 'Non sono riuscito a leggere prodotti da questo scontrino. Riprova con una foto piu\' nitida e dritta, oppure con il PDF.');
+    if (!actions.length) return tg.send(chatId, t('bot.receiptEmpty'));
     const { lines } = inv.apply(actions, { userId: user.id, userName: user.name, source: 'receipt', summary: reply });
-    await tg.send(chatId, `${formatApplied(lines)}\n\n<i>Qualcosa non torna? /annulla</i>`);
+    await tg.send(chatId, t('bot.receiptDone', { applied: formatApplied(lines) }));
   }
 
   async function handlePantry(chatId, fileId, user, caption) {
@@ -65,120 +85,103 @@ export function createBot(inv) {
       known: inv.knownNames(),
       caption,
     });
-    if (!actions.length) return tg.send(chatId, 'Non riconosco prodotti in questa foto.');
+    if (!actions.length) return tg.send(chatId, t('bot.pantryEmpty'));
     const { lines } = inv.apply(actions, { userId: user.id, userName: user.name, source: 'pantry', summary: reply });
     const cats = [...new Set(actions.map((a) => a.category).filter(Boolean))];
     const missing = inv.presentInCategories(cats, actions.map((a) => a.name)).slice(0, 12);
     let msg = formatApplied(lines);
-    if (missing.length) msg += `\n\n❓ Pensavo ci fossero ma non li vedo: ${missing.map(esc).join(', ')}.\nSe sono finiti scrivimelo.`;
-    await tg.send(chatId, msg + '\n\n<i>/annulla per correggere</i>');
+    if (missing.length) msg += `\n\n${t('bot.pantryMissing', { names: missing.map(esc).join(', ') })}`;
+    await tg.send(chatId, `${msg}\n\n${t('bot.correctFooter')}`);
   }
 
   async function handleText(chatId, text, user) {
     tg.sendTyping(chatId);
     const { actions, reply } = await ai.parseMessage({ text, known: inv.knownNames() });
-    if (!actions.length) return tg.send(chatId, esc(reply || 'Non ho capito cosa e\' cambiato. Puoi scrivermi cosa avete mangiato, cosa e\' finito o cosa avete comprato.'));
+    if (!actions.length) return tg.send(chatId, esc(reply || t('bot.textUnknown')));
     const { lines } = inv.apply(actions, { userId: user.id, userName: user.name, source: 'text', summary: text });
-    await tg.send(chatId, `${formatApplied(lines)}\n\n<i>/annulla per correggere</i>`);
+    await tg.send(chatId, `${formatApplied(lines)}\n\n${t('bot.correctFooter')}`);
+  }
+
+  async function onCommand(cmd, chatId, m, user) {
+    switch (cmd.name) {
+      case 'help':
+        return tg.send(chatId, t('bot.help'));
+      case 'dashboard':
+        if (!config.webappUrl) return tg.send(chatId, t('bot.dashboardMissing'));
+        return tg.send(chatId, t('bot.dashboardOpen'), {
+          reply_markup: { inline_keyboard: [[{ text: t('bot.dashboardButton'), web_app: { url: config.webappUrl } }]] },
+        });
+      case 'missing':
+        return tg.send(chatId, formatShopping(inv.shopping()));
+      case 'inventory': {
+        const items = inv.all().filter((i) => i.level !== 'out');
+        if (!items.length) return tg.send(chatId, t('bot.inventoryEmpty'));
+        const groups = {};
+        for (const i of items) (groups[i.category] ||= []).push(i.level === 'high' ? i.name : `${i.name} (${levelLabel(i.level)})`);
+        return tg.send(
+          chatId,
+          Object.entries(groups)
+            .map(([c, n]) => `<b>${esc(categoryLabel(c))}</b>\n${n.map(esc).join(', ')}`)
+            .join('\n\n'),
+        );
+      }
+      case 'meals': {
+        const meals = inv.meals(10);
+        if (!meals.length) return tg.send(chatId, t('bot.mealsEmpty'));
+        return tg.send(chatId, meals.map((x) => `${formatDate(x.ts)} · ${esc(x.note)}`).join('\n'));
+      }
+      case 'undo': {
+        const b = inv.undoLast();
+        return tg.send(chatId, b ? t('bot.undone', { what: esc(b.summary || b.source) }) : t('bot.nothingToUndo'));
+      }
+      case 'add': {
+        const list = parseManualList(cmd.args);
+        if (!list.length) return tg.send(chatId, t('bot.addUsage'));
+        const lvl = (i) => i.level ?? 'high';
+        inv.apply(list.map((i) => ({ type: lvl(i) === 'out' ? 'finished' : 'level', name: i.name, level: lvl(i) })), {
+          userId: user.id,
+          userName: user.name,
+          source: 'manual',
+          summary: t('bot.addSummary', { list: list.map((i) => `${i.name} (${levelLabel(lvl(i))})`).join(', ') }),
+        });
+        return tg.send(chatId, t('bot.addDone', { list: list.map((i) => `${esc(i.name)} (${levelLabel(lvl(i))})`).join(', ') }));
+      }
+      default:
+        return undefined;
+    }
   }
 
   async function onMessage(m) {
     const chatId = m.chat.id;
     const text = (m.text || '').trim();
     const user = { id: String(m.from.id), name: who(m) };
+    const cmd = parseCommand(text);
 
-    if (text === '/id') return tg.send(chatId, `Il tuo ID Telegram e' <code>${m.from.id}</code>`);
+    if (cmd?.name === 'id') return tg.send(chatId, t('bot.yourId', { id: m.from.id }));
     if (!allowed(m.from.id)) return; // silenzio per gli estranei
 
-    if (text === '/start' || text === '/help') {
-      return tg.send(
-        chatId,
-        [
-          '<b>Inventario di casa</b>',
-          '📸 Foto dello <b>scontrino</b>: aggiungo gli acquisti',
-          '📸 Foto di <b>frigo/dispensa</b>: aggiorno cio\' che vedo',
-          '✍️ Scrivimi la sera: "cena risotto zucchine, finiti i biscotti, la pasta e\' quasi finita"',
-          '',
-          '/aggiungi latte, pasta basso - segna prodotti in casa (livello: alto, medio, basso, finito)',
-          '/dashboard - apri la dashboard',
-          '/manca - cosa comprare',
-          '/inventario - tutto cio\' che penso ci sia',
-          '/pasti - ultimi pasti registrati',
-          '/annulla - annulla l\'ultima registrazione',
-        ].join('\n'),
-      );
-    }
-    if (text === '/dashboard') {
-      if (!config.webappUrl) return tg.send(chatId, 'Dashboard non configurata: manca WEBAPP_URL nel file .env.');
-      return tg.send(chatId, 'Apri la dashboard:', {
-        reply_markup: { inline_keyboard: [[{ text: '📊 Dashboard', web_app: { url: config.webappUrl } }]] },
-      });
-    }
-    if (text === '/manca') return tg.send(chatId, formatShopping(inv.shopping()));
-    if (text === '/inventario') {
-      const items = inv.all().filter((i) => i.level !== 'esaurito');
-      if (!items.length) return tg.send(chatId, 'Inventario ancora vuoto: mandami uno scontrino.');
-      const groups = {};
-      for (const i of items) (groups[i.category] ||= []).push(i.level === 'alto' ? i.name : `${i.name} (${i.level})`);
-      return tg.send(
-        chatId,
-        Object.entries(groups)
-          .map(([c, n]) => `<b>${esc(c)}</b>\n${n.map(esc).join(', ')}`)
-          .join('\n\n'),
-      );
-    }
-    if (text === '/pasti') {
-      const meals = inv.meals(10);
-      if (!meals.length) return tg.send(chatId, 'Nessun pasto registrato.');
-      return tg.send(
-        chatId,
-        meals.map((x) => `${new Date(x.ts).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })} · ${esc(x.note)}`).join('\n'),
-      );
-    }
-    if (text === '/annulla') {
-      const b = inv.undoLast();
-      return tg.send(chatId, b ? `Annullato: ${esc(b.summary || b.source)}` : 'Non c\'e\' nulla da annullare.');
-    }
-
-    if (/^\/aggiungi(@\w+)?(\s|$)/.test(text)) {
-      const list = parseManualList(text.replace(/^\/aggiungi(@\w+)?/, ''));
-      if (!list.length) {
-        return tg.send(
-          chatId,
-          'Scrivimi cosa aggiungere, ad esempio:\n<code>/aggiungi latte, pane, pasta basso</code>\n' +
-            'Senza livello li segno come <b>alto</b>. Livelli: alto, medio, basso, finito.',
-        );
-      }
-      const lvl = (i) => i.level ?? 'alto';
-      inv.apply(list.map((i) => ({ type: lvl(i) === 'esaurito' ? 'finished' : 'level', name: i.name, level: lvl(i) })), {
-        userId: user.id,
-        userName: user.name,
-        source: 'manual',
-        summary: `aggiornati a mano: ${list.map((i) => `${i.name} (${lvl(i)})`).join(', ')}`,
-      });
-      return tg.send(chatId, `➕ Aggiornati: ${list.map((i) => `${esc(i.name)} (${lvl(i)})`).join(', ')}\n\n<i>/annulla per correggere</i>`);
-    }
+    if (cmd) return onCommand(cmd, chatId, m, user);
 
     // PDF (scontrino o conferma d'ordine online) e immagini inviate come "file"
     let fileId = null;
     if (m.photo?.length) fileId = m.photo[m.photo.length - 1].file_id;
     else if (m.document) {
       const mime = m.document.mime_type || '';
-      if (mime !== 'application/pdf' && !mime.startsWith('image/')) return tg.send(chatId, 'Posso leggere solo foto, immagini e PDF.');
-      if ((m.document.file_size || 0) > MAX_FILE) return tg.send(chatId, 'File troppo grande (massimo 10 MB).');
+      if (mime !== 'application/pdf' && !mime.startsWith('image/')) return tg.send(chatId, t('bot.fileType'));
+      if ((m.document.file_size || 0) > MAX_FILE) return tg.send(chatId, t('bot.fileTooBig'));
       if (mime === 'application/pdf') return handleReceipt(chatId, m.document.file_id, user);
       fileId = m.document.file_id;
     }
     if (fileId) {
       const caption = (m.caption || '').toLowerCase();
-      if (/scontrin|spesa/.test(caption)) return handleReceipt(chatId, fileId, user);
-      if (/frigo|dispensa|freezer|congelator|credenza/.test(caption)) return handlePantry(chatId, fileId, user, m.caption);
-      const sent = await tg.send(chatId, 'Cos\'e\' questa foto?', {
+      if (new RegExp(t('bot.captionReceipt'), 'i').test(caption)) return handleReceipt(chatId, fileId, user);
+      if (new RegExp(t('bot.captionPantry'), 'i').test(caption)) return handlePantry(chatId, fileId, user, m.caption);
+      const sent = await tg.send(chatId, t('bot.whatPhoto'), {
         reply_to_message_id: m.message_id,
         reply_markup: {
           inline_keyboard: [[
-            { text: '🧾 Scontrino', callback_data: 'r' },
-            { text: '🧊 Frigo/dispensa', callback_data: 'p' },
+            { text: t('bot.buttonReceipt'), callback_data: 'r' },
+            { text: t('bot.buttonPantry'), callback_data: 'p' },
           ]],
         },
       });
@@ -195,9 +198,9 @@ export function createBot(inv) {
     const key = `${chatId}:${q.message.message_id}`;
     const p = pending.get(key);
     await tg.answerCallback(q.id).catch(() => {});
-    if (!p) return tg.send(chatId, 'Foto scaduta, rimandamela.');
+    if (!p) return tg.send(chatId, t('bot.photoExpired'));
     pending.delete(key);
-    await tg.editText(chatId, q.message.message_id, q.data === 'r' ? '🧾 Leggo lo scontrino...' : '🧊 Guardo la foto...').catch(() => {});
+    await tg.editText(chatId, q.message.message_id, q.data === 'r' ? t('bot.readingReceipt') : t('bot.readingPantry')).catch(() => {});
     if (q.data === 'r') return handleReceipt(chatId, p.fileId, p.user);
     return handlePantry(chatId, p.fileId, p.user, '');
   }
@@ -211,8 +214,8 @@ export function createBot(inv) {
       const chatId = u.message?.chat.id ?? u.callback_query?.message.chat.id;
       if (chatId) {
         const text = e.userMessage
-          ? `⚠️ ${esc(e.userMessage)}\n\n<i>Non ho registrato nulla: riprova o rimanda la foto piu' tardi.</i>`
-          : `Qualcosa e' andato storto: ${esc(e.message)}`;
+          ? t('bot.errorAi', { message: esc(e.userMessage) })
+          : t('bot.errorGeneric', { message: esc(e.message) });
         await tg.send(chatId, text).catch(() => {});
       }
     }
@@ -229,7 +232,7 @@ export function createBot(inv) {
       lastSent = key;
       const s = inv.shopping();
       if (!s.need.length && !s.low.length) return;
-      for (const id of config.allowedUserIds) tg.send(id, `🛒 <b>Lista spesa di oggi</b>\n\n${formatShopping(s)}`).catch(() => {});
+      for (const id of config.allowedUserIds) tg.send(id, t('bot.reminder', { list: formatShopping(s) })).catch(() => {});
     }, 60_000);
   }
 

@@ -22,7 +22,10 @@ export const config = {
   webappUrl: (env.WEBAPP_URL || '').replace(/\/+$/, ''),
   dashboardUser: env.DASHBOARD_USER || 'casa',
   dashboardPassword: env.DASHBOARD_PASSWORD || '',
-  household: env.HOUSEHOLD_DESC || '2 adulti e 3 bambini piccoli',
+  // Lingua del bot, della dashboard e dei prompt AI: it | en (default it, per non cambiare le installazioni esistenti)
+  language: (env.BOT_LANGUAGE || 'it').trim().toLowerCase(),
+  // Vuoto = descrizione di default della lingua scelta (vedi prompts.householdDefault nei file di lingua)
+  household: (env.HOUSEHOLD_DESC || '').trim(),
   port: Number(env.PORT || 3010),
   retryDelayMs: Number(env.RETRY_DELAY_MS || 800),
   dbPath: env.DB_PATH || './data/inventario.db',

@@ -8,7 +8,7 @@ process.env.RETRY_DELAY_MS = '1';
 const { parseMessage } = await import('../src/gemini.js');
 
 const ok = () =>
-  new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ azioni: [{ tipo: 'finito', nome: 'uova' }] }) }] } }] }), { status: 200 });
+  new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ actions: [{ type: 'finished', name: 'uova' }] }) }] } }] }), { status: 200 });
 const overloaded = () => new Response(JSON.stringify({ error: { message: 'The model is overloaded. Please try again later.' } }), { status: 503 });
 
 function stub(byModel) {

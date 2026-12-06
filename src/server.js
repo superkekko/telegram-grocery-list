@@ -6,6 +6,7 @@ import { config } from './config.js';
 import { verifyInitData } from './auth.js';
 import { parseManualList } from './manual.js';
 import { LEVEL_NAMES } from './inventory.js';
+import { t, clientMessages, levelLabel } from './i18n.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -22,6 +23,12 @@ export function createServer(inv) {
   // La pagina HTML e' statica e non contiene dati: i dati stanno dietro /api, che richiede
   // l'initData firmato da Telegram di un utente nella whitelist (login automatico dalla Mini App).
   // Facoltativo: se DASHBOARD_PASSWORD e' impostata, vale anche il Basic auth (utile per debug da browser).
+  // Testi della dashboard nella lingua configurata (BOT_LANGUAGE). Non sono dati: restano fuori da /api.
+  app.get('/locale.json', (_req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    res.json(clientMessages());
+  });
+
   app.use('/api', (req, res, next) => {
     const [scheme, token] = (req.headers.authorization || '').split(' ');
     if (scheme === 'tma') {
@@ -30,7 +37,7 @@ export function createServer(inv) {
         req.user = { id: String(user.id), name: user.first_name || user.username || String(user.id) };
         return next();
       }
-      return res.status(403).json({ error: 'Utente non autorizzato' });
+      return res.status(403).json({ error: t('errors.unauthorized') });
     }
     if (scheme === 'Basic' && token && config.dashboardPassword) {
       const [u, ...rest] = Buffer.from(token, 'base64').toString().split(':');
@@ -39,7 +46,7 @@ export function createServer(inv) {
         return next();
       }
     }
-    res.status(401).json({ error: 'Apri la dashboard dal bot Telegram' });
+    res.status(401).json({ error: t('errors.openFromBot') });
   });
 
   app.get('/api/summary', (_req, res) => {
@@ -54,22 +61,22 @@ export function createServer(inv) {
 
   // Cosa significa "aggiungere" in ciascuna scheda della dashboard
   const ADD_TARGETS = {
-    ok: (i) => [{ type: 'level', name: i.name, level: i.level ?? 'alto' }], // e' in casa (alto, o il livello scritto)
+    ok: (i) => [{ type: 'level', name: i.name, level: i.level ?? 'high' }], // e' in casa (alto, o il livello scritto)
     need: (i) => [{ type: 'finished', name: i.name }], // esaurito: da comprare
-    low: (i) => [{ type: 'level', name: i.name, level: 'basso' }], // basso: sta per finire
+    low: (i) => [{ type: 'level', name: i.name, level: 'low' }], // basso: sta per finire
     unc: (i) => [{ type: 'doubt', name: i.name }], // da ricontrollare
   };
 
   app.post('/api/items', (req, res) => {
     const target = req.body?.target ?? 'ok';
-    if (!ADD_TARGETS[target]) return res.status(400).json({ error: 'Scheda non valida' });
+    if (!ADD_TARGETS[target]) return res.status(400).json({ error: t('errors.invalidTab') });
     const list = parseManualList(String(req.body?.text || '').slice(0, 800));
-    if (!list.length) return res.status(400).json({ error: 'Scrivi almeno un prodotto' });
+    if (!list.length) return res.status(400).json({ error: t('errors.noProducts') });
     inv.apply(list.flatMap(ADD_TARGETS[target]), {
       userId: req.user.id,
       userName: req.user.name,
       source: 'manual',
-      summary: `aggiunti a mano (${target}): ${list.map((i) => i.name).join(', ')}`,
+      summary: t('history.manualAdd', { target, names: list.map((i) => i.name).join(', ') }),
     });
     res.json({ ok: true, added: list });
   });
@@ -78,12 +85,12 @@ export function createServer(inv) {
   app.patch('/api/items/:id', (req, res) => {
     const id = Number(req.params.id);
     const item = inv.getItem(id);
-    if (!item) return res.status(404).json({ error: 'Prodotto non trovato' });
+    if (!item) return res.status(404).json({ error: t('errors.itemNotFound') });
     const { name, level, merge, cycle_days: cycleDays } = req.body || {};
     if (name === undefined && level === undefined && cycleDays === undefined) {
-      return res.status(400).json({ error: 'Niente da modificare' });
+      return res.status(400).json({ error: t('errors.nothingToChange') });
     }
-    if (level !== undefined && !LEVEL_NAMES.includes(level)) return res.status(400).json({ error: 'Livello non valido' });
+    if (level !== undefined && !LEVEL_NAMES.includes(level)) return res.status(400).json({ error: t('errors.invalidLevel') });
     // cycle_days: numero di giorni, oppure null per tornare alla durata appresa
     if (cycleDays !== undefined) inv.setCycle(id, cycleDays);
     if (name !== undefined) inv.renameItem(id, name, { merge: merge === true }); // 400/409, oppure unisce i due prodotti
@@ -94,7 +101,7 @@ export function createServer(inv) {
         userId: req.user.id,
         userName: req.user.name,
         source: 'dashboard',
-        summary: `${target.name}: ${level}`,
+        summary: t('history.levelSet', { name: target.name, level: levelLabel(level) }),
       });
     }
     res.json({ ok: true });
@@ -114,7 +121,7 @@ export function createServer(inv) {
   app.use('/api', (err, _req, res, _next) => {
     if (err.status) return res.status(err.status).json({ error: err.message, code: err.code });
     console.error(err);
-    res.status(500).json({ error: 'Errore interno' });
+    res.status(500).json({ error: t('errors.internal') });
   });
 
   app.use(express.static(path.join(here, '..', 'public')));

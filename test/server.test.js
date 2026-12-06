@@ -35,8 +35,8 @@ test('il form aggiunge nella scheda indicata', async () => {
   await call('POST', '/api/items', { text: 'riso medio', target: 'ok' });
   const s = await summary();
   assert.deepEqual(names(s.ok), ['pasta', 'riso', 'yogurt']);
-  assert.equal(s.ok.find((i) => i.name === 'yogurt').level, 'alto');
-  assert.equal(s.ok.find((i) => i.name === 'riso').level, 'medio');
+  assert.equal(s.ok.find((i) => i.name === 'yogurt').level, 'high');
+  assert.equal(s.ok.find((i) => i.name === 'riso').level, 'medium');
   assert.deepEqual(names(s.need), ['latte']);
   assert.deepEqual(names(s.low), ['olio']);
   assert.deepEqual(names(s.uncertain), ['farina']);
@@ -59,15 +59,15 @@ test('aggiungere un prodotto gia presente lo sposta nella scheda scelta', async 
 
 test('cambiare il livello sposta tra le schede', async () => {
   const id = (await summary()).ok.find((i) => i.name === 'yogurt').id;
-  assert.equal((await call('PATCH', `/api/items/${id}`, { level: 'esaurito' })).status, 200);
+  assert.equal((await call('PATCH', `/api/items/${id}`, { level: 'out' })).status, 200);
   assert.ok(names((await summary()).need).includes('yogurt'));
-  await call('PATCH', `/api/items/${id}`, { level: 'basso' });
+  await call('PATCH', `/api/items/${id}`, { level: 'low' });
   assert.ok(names((await summary()).low).includes('yogurt'));
-  await call('PATCH', `/api/items/${id}`, { level: 'medio' });
-  assert.equal((await summary()).ok.find((i) => i.name === 'yogurt').level, 'medio');
+  await call('PATCH', `/api/items/${id}`, { level: 'medium' });
+  assert.equal((await summary()).ok.find((i) => i.name === 'yogurt').level, 'medium');
   // indicare il livello di un prodotto "da ricontrollare" lo toglie dai dubbi
   const fid = (await summary()).uncertain.find((i) => i.name === 'farina').id;
-  await call('PATCH', `/api/items/${fid}`, { level: 'alto' });
+  await call('PATCH', `/api/items/${fid}`, { level: 'high' });
   assert.ok(names((await summary()).ok).includes('farina'));
 });
 
@@ -127,4 +127,25 @@ test('durata a mano via API: imposta, ripristina, valida', async () => {
     assert.equal((await call('PATCH', `/api/items/${id}`, { cycle_days })).status, 400, String(cycle_days));
   }
   assert.equal((await call('PATCH', '/api/items/99999', { cycle_days: 5 })).status, 404);
+});
+
+test('/locale.json e\' pubblico, nella lingua configurata e senza prompt', async () => {
+  const { config } = await import('../src/config.js');
+  const get = async () => (await call('GET', '/locale.json', undefined, null)).json;
+  let it = await get();
+  assert.equal(it.lang, 'it');
+  assert.equal(it.levels.out, 'Esaurito');
+  assert.equal(it.prompts, undefined);
+  config.language = 'en';
+  try {
+    const en = await get();
+    assert.equal(en.lang, 'en');
+    assert.equal(en.levels.out, 'Out');
+    assert.equal(en.meta.htmlLang, 'en');
+    // anche gli errori dell'API seguono la lingua
+    assert.equal((await call('GET', '/api/summary', undefined, null)).json.error, 'Open the dashboard from the Telegram bot');
+    const id = (await summary()).ok[0].id;
+    assert.equal((await call('PATCH', `/api/items/${id}`, { level: 'pieno' })).json.error, 'Invalid level');
+    assert.equal((await call('PATCH', '/api/items/99999', { name: 'x' })).json.error, 'Product not found');
+  } finally { config.language = 'it'; }
 });

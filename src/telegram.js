@@ -1,6 +1,7 @@
 // Client Telegram minimale (long polling) senza dipendenze esterne.
 import { config } from './config.js';
 import { withRetry } from './retry.js';
+import { t } from './i18n.js';
 
 const API = () => `https://api.telegram.org/bot${config.telegramToken}`;
 
@@ -53,10 +54,10 @@ export async function downloadFile(fileId) {
         res = await fetch(`https://api.telegram.org/file/bot${config.telegramToken}/${file.file_path}`, {
           signal: AbortSignal.timeout(60_000),
         });
-        if (!res.ok) throw Object.assign(new Error(`Download foto fallito (${res.status})`), { transient: res.status >= 500 });
+        if (!res.ok) throw Object.assign(new Error(`Photo download failed (${res.status})`), { transient: res.status >= 500 });
         return Buffer.from(await res.arrayBuffer());
       } catch (e) {
-        throw e.transient !== undefined ? e : Object.assign(netError('download foto', e), { transient: true });
+        throw e.transient !== undefined ? e : Object.assign(netError('photo download', e), { transient: true });
       }
     },
     { tries: 3, delayMs: config.retryDelayMs },
@@ -65,7 +66,7 @@ export async function downloadFile(fileId) {
 }
 
 export const setMenuWebApp = (url) =>
-  call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Dashboard', web_app: { url } } });
+  call('setChatMenuButton', { menu_button: { type: 'web_app', text: t('bot.menuButton'), web_app: { url } } });
 
 export const answerCallback = (id) => call('answerCallbackQuery', { callback_query_id: id });
 export const editText = (chatId, messageId, text) =>
@@ -80,10 +81,10 @@ export async function poll(onUpdate) {
       const updates = await call('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] }, { tries: 1 });
       for (const u of updates) {
         offset = u.update_id + 1;
-        onUpdate(u).catch((e) => console.error('Errore update:', e.message));
+        onUpdate(u).catch((e) => console.error('Update error:', e.message));
       }
     } catch (e) {
-      console.error('Errore polling:', e.message);
+      console.error('Polling error:', e.message);
       await new Promise((r) => setTimeout(r, 5000));
     }
   }
